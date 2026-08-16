@@ -8,11 +8,6 @@
   <!-- Tailwind CSS CDN -->
   <script src="https://cdn.tailwindcss.com"></script>
   
-  <!-- MediaPipe Pose -->
-  <script src="https://cdn.jsdelivr.net/npm/@mediapipe/pose@0.5.1675469404/pose.js" crossorigin="anonymous"></script>
-  <script src="https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils@0.3.1675466862/camera_utils.js" crossorigin="anonymous"></script>
-  <script src="https://cdn.jsdelivr.net/npm/@mediapipe/drawing_utils@0.3.1675466124/drawing_utils.js" crossorigin="anonymous"></script>
-  
   <style>
     body {
       font-family: system-ui, -apple-system, sans-serif;
@@ -86,7 +81,7 @@
         <div class="bg-white rounded-xl shadow-lg p-6">
           <h2 class="text-xl font-bold text-gray-800 mb-4">📁 Input Media</h2>
           
-          <div id="upload-area" class="border-2 border-dashed border-gray-300 rounded-xl p-8 text-center cursor-pointer hover:border-blue-500 hover:bg-blue-50 transition">
+          <div id="upload-area" class="relative border-2 border-dashed border-gray-300 rounded-xl p-8 text-center cursor-pointer hover:border-blue-500 hover:bg-blue-50 transition">
             <div id="upload-placeholder">
               <svg class="w-16 h-16 mx-auto text-gray-400 mb-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"></path>
@@ -95,7 +90,7 @@
               <p class="text-sm text-gray-500 mt-2">atau klik untuk memilih file</p>
               <p class="text-xs text-gray-400 mt-2">Format: JPG, PNG, MP4, WEBM</p>
             </div>
-            <input type="file" id="file-input" accept="image/*,video/*" class="hidden">
+            <input type="file" id="file-input" accept="image/*,video/*" style="position: absolute; top: 0; left: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer;">
           </div>
 
           <!-- File Info -->
@@ -171,15 +166,15 @@
           
           <div class="grid grid-cols-2 gap-4 mb-4">
             <div>
-              <label class="block text-sm font-medium text-gray-700 mb-2">Model Complexity</label>
+              <label class="block text-sm font-medium text-gray-700 mb-2">Model</label>
               <select id="complexity-select" class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500">
-                <option value="0">0 - Lite (Cepat)</option>
-                <option value="1" selected>1 - Normal</option>
-                <option value="2">2 - Full (Akurat)</option>
+                <option value="lite">Lite (Cepat)</option>
+                <option value="full" selected>Full (Akurat)</option>
+                <option value="heavy">Heavy (Paling Akurat)</option>
               </select>
             </div>
             <div>
-              <label class="block text-sm font-medium text-gray-700 mb-2">Min Detection Confidence</label>
+              <label class="block text-sm font-medium text-gray-700 mb-2">Detection Confidence</label>
               <input type="range" id="detection-conf" min="0.1" max="1" step="0.1" value="0.5" class="w-full">
               <span id="detection-conf-value" class="text-sm text-gray-500">0.5</span>
             </div>
@@ -201,7 +196,7 @@
         <!-- Angle Results -->
         <div class="bg-white rounded-xl shadow-lg p-6">
           <div class="flex items-center justify-between mb-4">
-            <h2 class="text-xl font-bold text-gray-800">📊 Hasil Pengukuran Sudut</h2>
+            <h2 class="text-xl font-bold text-gray-800">📊 Hasil Sudut</h2>
             <div id="detected-side-badge" class="hidden px-3 py-1 bg-blue-100 text-blue-700 rounded-full text-sm font-medium">
               Sisi: - 
             </div>
@@ -209,1236 +204,698 @@
           
           <div id="angle-results" class="space-y-4">
             <div class="text-center py-8 text-gray-400">
-              <p>Belum ada hasil analisis</p>
+              <p>Belum ada hasil</p>
             </div>
           </div>
         </div>
 
         <!-- Landmarks Data -->
         <div class="bg-white rounded-xl shadow-lg p-6">
-          <h2 class="text-xl font-bold text-gray-800 mb-4">📍 Landmarks Data</h2>
+          <h2 class="text-xl font-bold text-gray-800 mb-4">📍 Landmarks</h2>
           
           <div id="landmarks-data" class="max-h-64 overflow-y-auto">
             <div class="text-center py-8 text-gray-400">
-              <p>Belum ada data landmarks</p>
-            </div>
-          </div>
-        </div>
-
-        <!-- Pedal Contact Info -->
-        <div class="bg-white rounded-xl shadow-lg p-6">
-          <h2 class="text-xl font-bold text-gray-800 mb-4">🦶 Pedal Contact Point</h2>
-          
-          <div id="pedal-info" class="text-sm text-gray-600">
-            <div class="p-3 bg-yellow-50 rounded-lg mb-3">
-              <p class="font-semibold text-yellow-800">📍 Ball of Foot (75%)</p>
-              <p class="text-xs text-yellow-700 mt-1">
-                Titik ini dihitung 75% dari jarak Heel → Toes
-              </p>
-            </div>
-            <div id="pedal-coordinates" class="text-gray-500">
-              Belum ada data
+              <p>Belum ada data</p>
             </div>
           </div>
         </div>
 
         <!-- Export Options -->
         <div class="bg-white rounded-xl shadow-lg p-6">
-          <h2 class="text-xl font-bold text-gray-800 mb-4">💾 Export Hasil</h2>
+          <h2 class="text-xl font-bold text-gray-800 mb-4">💾 Export</h2>
           
           <div class="flex flex-wrap gap-3">
             <button id="export-json-btn" disabled class="px-4 py-2 bg-green-100 text-green-700 rounded-lg hover:bg-green-200 disabled:bg-gray-100 disabled:text-gray-400 disabled:cursor-not-allowed transition flex items-center gap-2">
-              <span>📄</span> Export JSON
+              <span>📄</span> JSON
             </button>
             <button id="copy-json-btn" disabled class="px-4 py-2 bg-blue-100 text-blue-700 rounded-lg hover:bg-blue-200 disabled:bg-gray-100 disabled:text-gray-400 disabled:cursor-not-allowed transition flex items-center gap-2">
-              <span>📋</span> Copy JSON
+              <span>📋</span> Copy
             </button>
             <button id="export-csv-btn" disabled class="px-4 py-2 bg-purple-100 text-purple-700 rounded-lg hover:bg-purple-200 disabled:bg-gray-100 disabled:text-gray-400 disabled:cursor-not-allowed transition flex items-center gap-2">
-              <span>📊</span> Export CSV
+              <span>📊</span> CSV
             </button>
-          </div>
-        </div>
-
-        <!-- Formula Reference -->
-        <div class="bg-white rounded-xl shadow-lg p-6">
-          <h2 class="text-xl font-bold text-gray-800 mb-4">📐 Formula Kalkulasi</h2>
-          
-          <div class="space-y-3 text-sm">
-            <div class="p-3 bg-gray-50 rounded-lg">
-              <p class="font-mono text-gray-700">
-                <span class="text-blue-600">Knee</span> = atan2(hip→knee) - atan2(ankle→knee)
-              </p>
-            </div>
-            <div class="p-3 bg-gray-50 rounded-lg">
-              <p class="font-mono text-gray-700">
-                <span class="text-green-600">Hip</span> = atan2(knee→hip) - atan2(shoulder→hip)
-              </p>
-            </div>
-            <div class="p-3 bg-gray-50 rounded-lg">
-              <p class="font-mono text-gray-700">
-                <span class="text-yellow-600">Ankle</span> = atan2(knee→ankle) - atan2(ball_of_foot→ankle)
-              </p>
-            </div>
-            <div class="p-3 bg-gray-50 rounded-lg">
-              <p class="font-mono text-gray-700">
-                <span class="text-purple-600">Shoulder</span> = atan2(elbow→shoulder) - atan2(hip→shoulder)
-              </p>
-            </div>
-            <div class="p-3 bg-yellow-50 rounded-lg">
-              <p class="font-mono text-yellow-700">
-                <span class="text-yellow-600">Ball of Foot</span> = Heel + (Toes - Heel) × 0.75
-              </p>
-            </div>
           </div>
         </div>
       </div>
     </div>
   </div>
 
+  <!-- MediaPipe Tasks Vision - loaded async, non-blocking -->
+  <script type="module">
+    try {
+      const { FilesetResolver, PoseLandmarker } = await import('https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.18/+esm');
+      window.FilesetResolver = FilesetResolver;
+      window.PoseLandmarker = PoseLandmarker;
+      window.mediapipeReady = true;
+      console.log('MediaPipe Tasks Vision loaded');
+      window.dispatchEvent(new Event('mediapipe-loaded'));
+    } catch (e) {
+      console.error('MediaPipe load failed:', e);
+      window.mediapipeReady = false;
+    }
+  </script>
+
   <script>
-    // Global state
-    let currentFile = null;
-    let currentMediaType = null;
-    let poseResults = null;
-    let analysisData = null;
-    let editedLandmarks = null;
-    let originalLandmarks = null;
-    let editMode = false;
-    let showOriginal = true;
-    let selectedPoint = null;
-    let draggingPoint = null;
-    let originalImageData = null;
-    let currentImage = null;
-
-    // Key landmarks for editing (left and right sides)
-    const editableLandmarksLeft = [
-      { index: 11, name: 'shoulder', label: 'Shoulder' },
-      { index: 13, name: 'elbow', label: 'Elbow' },
-      { index: 15, name: 'wrist', label: 'Wrist' },
-      { index: 23, name: 'hip', label: 'Hip' },
-      { index: 25, name: 'knee', label: 'Knee' },
-      { index: 27, name: 'ankle', label: 'Ankle' },
-      { index: 29, name: 'heel', label: 'Heel' },
-      { index: 31, name: 'toes', label: 'Toes' },
-    ];
-
-    const editableLandmarksRight = [
-      { index: 12, name: 'shoulder', label: 'Shoulder' },
-      { index: 14, name: 'elbow', label: 'Elbow' },
-      { index: 16, name: 'wrist', label: 'Wrist' },
-      { index: 24, name: 'hip', label: 'Hip' },
-      { index: 26, name: 'knee', label: 'Knee' },
-      { index: 28, name: 'ankle', label: 'Ankle' },
-      { index: 30, name: 'heel', label: 'Heel' },
-      { index: 32, name: 'toes', label: 'Toes' },
-    ];
-
-    // Detected side (will be set during analysis)
-    let detectedSide = null; // 'left' or 'right'
-    let editableLandmarks = [];
-
-    // DOM Elements
-    const uploadArea = document.getElementById('upload-area');
-    const fileInput = document.getElementById('file-input');
-    const uploadPlaceholder = document.getElementById('upload-placeholder');
-    const fileInfo = document.getElementById('file-info');
-    const fileName = document.getElementById('file-name');
-    const fileSize = document.getElementById('file-size');
-    const fileIcon = document.getElementById('file-icon');
-    const removeBtn = document.getElementById('remove-btn');
-    const outputCanvas = document.getElementById('output-canvas');
-    const canvasPlaceholder = document.getElementById('canvas-placeholder');
-    const loadingOverlay = document.getElementById('loading-overlay');
-    const loadingStatus = document.getElementById('loading-status');
-    const analyzeBtn = document.getElementById('analyze-btn');
-    const resetBtn = document.getElementById('reset-btn');
-    const angleResults = document.getElementById('angle-results');
-    const landmarksData = document.getElementById('landmarks-data');
-    const pedalInfo = document.getElementById('pedal-coordinates');
-    const exportJsonBtn = document.getElementById('export-json-btn');
-    const copyJsonBtn = document.getElementById('copy-json-btn');
-    const exportCsvBtn = document.getElementById('export-csv-btn');
-    const complexitySelect = document.getElementById('complexity-select');
-    const detectionConf = document.getElementById('detection-conf');
-    const detectionConfValue = document.getElementById('detection-conf-value');
-    const editControls = document.getElementById('edit-controls');
-    const editModeBtn = document.getElementById('edit-mode-btn');
-    const showOriginalBtn = document.getElementById('show-original-btn');
-    const applyEditBtn = document.getElementById('apply-edit-btn');
-    const resetPointBtn = document.getElementById('reset-point-btn');
-    const resetAllBtn = document.getElementById('reset-all-btn');
-    const landmarkPoints = document.getElementById('landmark-points');
-    const detectedSideBadge = document.getElementById('detected-side-badge');
-
-    // MediaPipe Pose instance
-    let pose = null;
-
-    // Initialize MediaPipe Pose
-    async function initPose() {
-      try {
-        loadingStatus.textContent = 'Memuat MediaPipe Pose...';
-        
-        pose = new Pose({
-          locateFile: (file) => {
-            return `https://cdn.jsdelivr.net/npm/@mediapipe/pose@0.5.1675469404/${file}`;
-          }
-        });
-
-        pose.setOptions({
-          modelComplexity: parseInt(complexitySelect.value),
-          smoothLandmarks: true,
-          enableSegmentation: false,
-          minDetectionConfidence: parseFloat(detectionConf.value),
-          minTrackingConfidence: 0.5
-        });
-
-        pose.onResults(onPoseResults);
-        
-        await pose.initialize();
-        console.log('MediaPipe Pose initialized');
-      } catch (error) {
-        console.error('Error initializing MediaPipe:', error);
-        alert('Gagal memuat MediaPipe. Pastikan koneksi internet aktif.');
-      }
-    }
-
-    // Pose results callback
-    function onPoseResults(results) {
-      console.log('Pose results:', results);
-      poseResults = results;
+    // Wait for DOM to be ready
+    document.addEventListener('DOMContentLoaded', function() {
+      console.log('DOM ready');
       
-      if (results.poseLandmarks) {
-        // Store original landmarks
-        originalLandmarks = JSON.parse(JSON.stringify(results.poseLandmarks));
-        editedLandmarks = JSON.parse(JSON.stringify(results.poseLandmarks));
-        
-        processPoseData(results.poseLandmarks);
-        showEditControls(true);
-      }
-    }
+      // Global state
+      let currentFile = null;
+      let currentMediaType = null;
+      let analysisData = null;
+      let editedLandmarks = null;
+      let originalLandmarks = null;
+      let editMode = false;
+      let showOriginal = true;
+      let selectedPoint = null;
+      let draggingPoint = null;
+      let currentImage = null;
+      let detectedSide = null;
+      let poseLandmarker = null;
 
-    // Calculate ball of foot (75% from heel to toes)
-    function calculateBallOfFoot(heel, toes) {
-      if (!heel || !toes) return null;
-      return {
-        x: heel.x + (toes.x - heel.x) * 0.75,
-        y: heel.y + (toes.y - heel.y) * 0.75,
-        z: (heel.z || 0) + ((toes.z || 0) - (heel.z || 0)) * 0.75,
-        visibility: Math.min(heel.visibility || 0, toes.visibility || 0),
-        calculated: true
-      };
-    }
-
-    // Detect which side is facing the camera
-    function detectSide(landmarks) {
-      const leftVisibility = (landmarks[23].visibility || 0) + (landmarks[25].visibility || 0) + (landmarks[27].visibility || 0);
-      const rightVisibility = (landmarks[24].visibility || 0) + (landmarks[26].visibility || 0) + (landmarks[28].visibility || 0);
-      
-      console.log('Left visibility:', leftVisibility, 'Right visibility:', rightVisibility);
-      
-      return leftVisibility >= rightVisibility ? 'left' : 'right';
-    }
-
-    // Process pose landmarks and calculate angles
-    function processPoseData(landmarks) {
-      // Detect which side is facing the camera
-      detectedSide = detectSide(landmarks);
-      editableLandmarks = detectedSide === 'left' ? editableLandmarksLeft : editableLandmarksRight;
-      
-      console.log('Detected side:', detectedSide);
-      
-      // Update detected side badge
-      detectedSideBadge.classList.remove('hidden');
-      detectedSideBadge.textContent = `Sisi: ${detectedSide === 'left' ? 'Kiri' : 'Kanan'}`;
-      
-      // Get indices based on detected side
-      const shoulderIdx = detectedSide === 'left' ? 11 : 12;
-      const elbowIdx = detectedSide === 'left' ? 13 : 14;
-      const wristIdx = detectedSide === 'left' ? 15 : 16;
-      const hipIdx = detectedSide === 'left' ? 23 : 24;
-      const kneeIdx = detectedSide === 'left' ? 25 : 26;
-      const ankleIdx = detectedSide === 'left' ? 27 : 28;
-      const heelIdx = detectedSide === 'left' ? 29 : 30;
-      const toesIdx = detectedSide === 'left' ? 31 : 32;
-
-      // Extract key landmarks
-      const shoulder = landmarks[shoulderIdx];
-      const elbow = landmarks[elbowIdx];
-      const hip = landmarks[hipIdx];
-      const knee = landmarks[kneeIdx];
-      const ankle = landmarks[ankleIdx];
-      const heel = landmarks[heelIdx];
-      const toes = landmarks[toesIdx];
-
-      // Calculate ball of foot
-      const ballOfFoot = calculateBallOfFoot(heel, toes);
-
-      // Calculate angles
-      const kneeAngle = calculateAngle(hip, knee, ankle);
-      const hipAngle = calculateAngle(shoulder, hip, knee);
-      const ankleAngle = ballOfFoot ? calculateAngle(knee, ankle, ballOfFoot) : null;
-      const shoulderAngle = calculateAngle(elbow, shoulder, hip);
-      const torsoAngle = calculateTorsoAngle(shoulder, hip);
-
-      // Store analysis data
-      analysisData = {
-        timestamp: new Date().toISOString(),
-        file: currentFile?.name || 'unknown',
-        detectedSide: detectedSide,
-        isEdited: false,
-        landmarks: {
-          shoulder: { x: round(shoulder.x), y: round(shoulder.y), z: round(shoulder.z || 0), visibility: round(shoulder.visibility || 0) },
-          elbow: { x: round(elbow.x), y: round(elbow.y), z: round(elbow.z || 0), visibility: round(elbow.visibility || 0) },
-          wrist: { x: round(wrist.x), y: round(wrist.y), z: round(wrist.z || 0), visibility: round(wrist.visibility || 0) },
-          hip: { x: round(hip.x), y: round(hip.y), z: round(hip.z || 0), visibility: round(hip.visibility || 0) },
-          knee: { x: round(knee.x), y: round(knee.y), z: round(knee.z || 0), visibility: round(knee.visibility || 0) },
-          ankle: { x: round(ankle.x), y: round(ankle.y), z: round(ankle.z || 0), visibility: round(ankle.visibility || 0) },
-          heel: { x: round(heel.x), y: round(heel.y), z: round(heel.z || 0), visibility: round(heel.visibility || 0) },
-          toes: { x: round(toes.x), y: round(toes.y), z: round(toes.z || 0), visibility: round(toes.visibility || 0) },
-          ball_of_foot: ballOfFoot ? { x: round(ballOfFoot.x), y: round(ballOfFoot.y), z: round(ballOfFoot.z || 0), visibility: round(ballOfFoot.visibility || 0), calculated: true } : null
-        },
-        angles: {
-          knee: kneeAngle,
-          hip: hipAngle,
-          ankle: ankleAngle,
-          shoulder: shoulderAngle,
-          torso: torsoAngle
-        },
-        raw_landmarks: landmarks.map((l, i) => ({
-          index: i,
-          x: round(l.x),
-          y: round(l.y),
-          z: round(l.z || 0),
-          visibility: round(l.visibility || 0)
-        }))
-      };
-
-      // Update UI
-      updateAngleDisplay(analysisData.angles);
-      updateLandmarksDisplay(analysisData.landmarks);
-      updatePedalInfo(analysisData.landmarks.ball_of_foot);
-      enableExportButtons();
-      
-      // Draw overlay
-      drawOverlay(landmarks, analysisData.angles);
-      createLandmarkPoints(landmarks);
-    }
-
-    // Recalculate angles from edited landmarks
-    function recalculateFromEditedLandmarks() {
-      if (!editedLandmarks) return;
-
-      // Get indices based on detected side
-      const shoulderIdx = detectedSide === 'left' ? 11 : 12;
-      const elbowIdx = detectedSide === 'left' ? 13 : 14;
-      const hipIdx = detectedSide === 'left' ? 23 : 24;
-      const kneeIdx = detectedSide === 'left' ? 25 : 26;
-      const ankleIdx = detectedSide === 'left' ? 27 : 28;
-      const heelIdx = detectedSide === 'left' ? 29 : 30;
-      const toesIdx = detectedSide === 'left' ? 31 : 32;
-
-      const shoulder = editedLandmarks[shoulderIdx];
-      const elbow = editedLandmarks[elbowIdx];
-      const hip = editedLandmarks[hipIdx];
-      const knee = editedLandmarks[kneeIdx];
-      const ankle = editedLandmarks[ankleIdx];
-      const heel = editedLandmarks[heelIdx];
-      const toes = editedLandmarks[toesIdx];
-
-      const ballOfFoot = calculateBallOfFoot(heel, toes);
-
-      const kneeAngle = calculateAngle(hip, knee, ankle);
-      const hipAngle = calculateAngle(shoulder, hip, knee);
-      const ankleAngle = ballOfFoot ? calculateAngle(knee, ankle, ballOfFoot) : null;
-      const shoulderAngle = calculateAngle(elbow, shoulder, hip);
-      const torsoAngle = calculateTorsoAngle(shoulder, hip);
-
-      // Update analysis data
-      analysisData.angles = {
-        knee: kneeAngle,
-        hip: hipAngle,
-        ankle: ankleAngle,
-        shoulder: shoulderAngle,
-        torso: torsoAngle
-      };
-
-      // Update landmarks with edited values
-      analysisData.landmarks.shoulder = { x: round(shoulder.x), y: round(shoulder.y), z: round(shoulder.z || 0), visibility: round(shoulder.visibility || 0), edited: shoulder.edited };
-      analysisData.landmarks.elbow = { x: round(elbow.x), y: round(elbow.y), z: round(elbow.z || 0), visibility: round(elbow.visibility || 0), edited: elbow.edited };
-      analysisData.landmarks.hip = { x: round(hip.x), y: round(hip.y), z: round(hip.z || 0), visibility: round(hip.visibility || 0), edited: hip.edited };
-      analysisData.landmarks.knee = { x: round(knee.x), y: round(knee.y), z: round(knee.z || 0), visibility: round(knee.visibility || 0), edited: knee.edited };
-      analysisData.landmarks.ankle = { x: round(ankle.x), y: round(ankle.y), z: round(ankle.z || 0), visibility: round(ankle.visibility || 0), edited: ankle.edited };
-      analysisData.landmarks.heel = { x: round(heel.x), y: round(heel.y), z: round(heel.z || 0), visibility: round(heel.visibility || 0), edited: heel.edited };
-      analysisData.landmarks.toes = { x: round(toes.x), y: round(toes.y), z: round(toes.z || 0), visibility: round(toes.visibility || 0), edited: toes.edited };
-      analysisData.landmarks.ball_of_foot = ballOfFoot ? { x: round(ballOfFoot.x), y: round(ballOfFoot.y), z: round(ballOfFoot.z || 0), visibility: round(ballOfFoot.visibility || 0), calculated: true } : null;
-
-      analysisData.isEdited = true;
-
-      // Update UI
-      updateAngleDisplay(analysisData.angles);
-      updateLandmarksDisplay(analysisData.landmarks);
-      updatePedalInfo(analysisData.landmarks.ball_of_foot);
-      drawOverlay(editedLandmarks, analysisData.angles);
-      updateLandmarkPointColors();
-    }
-
-    // Calculate angle between three points
-    function calculateAngle(p1, p2, p3) {
-      const radians = Math.atan2(p3.y - p2.y, p3.x - p2.x) - Math.atan2(p1.y - p2.y, p1.x - p2.x);
-      let degrees = Math.abs((radians * 180) / Math.PI);
-      
-      if (degrees > 180) {
-        degrees = 360 - degrees;
-      }
-      
-      return round(degrees);
-    }
-
-    // Calculate torso angle from vertical
-    function calculateTorsoAngle(shoulder, hip) {
-      const dx = shoulder.x - hip.x;
-      const dy = shoulder.y - hip.y;
-      const angle = Math.atan2(dx, dy) * (180 / Math.PI);
-      return round(Math.abs(angle));
-    }
-
-    // Round to 2 decimal places
-    function round(value) {
-      return Math.round(value * 100) / 100;
-    }
-
-    // Show/hide edit controls
-    function showEditControls(show) {
-      editControls.classList.toggle('hidden', !show);
-    }
-
-    // Create draggable landmark points
-    function createLandmarkPoints(landmarks) {
-      landmarkPoints.innerHTML = '';
-      
-      const containerRect = document.getElementById('canvas-container').getBoundingClientRect();
-      const canvasWidth = outputCanvas.width;
-      const canvasHeight = outputCanvas.height;
-      
-      const scaleX = containerRect.width / canvasWidth;
-      const scaleY = containerRect.height / canvasHeight;
-
-      editableLandmarks.forEach(({ index, name, label }) => {
-        const point = landmarks[index];
-        if (!point || point.visibility < 0.3) return;
-
-        const div = document.createElement('div');
-        div.className = 'landmark-point landmark-original pointer-events-auto';
-        div.dataset.index = index;
-        div.dataset.name = name;
-        div.dataset.originalX = point.x;
-        div.dataset.originalY = point.y;
-        
-        const x = point.x * canvasWidth * scaleX;
-        const y = point.y * canvasHeight * scaleY;
-        
-        div.style.left = `${x}px`;
-        div.style.top = `${y}px`;
-        
-        // Label
-        const labelDiv = document.createElement('div');
-        labelDiv.className = 'landmark-label';
-        labelDiv.textContent = label;
-        labelDiv.style.left = `${x}px`;
-        labelDiv.style.top = `${y - 20}px`;
-        
-        // Drag events
-        div.addEventListener('mousedown', startDrag);
-        div.addEventListener('touchstart', startDrag, { passive: false });
-        
-        landmarkPoints.appendChild(div);
-        landmarkPoints.appendChild(labelDiv);
-      });
-    }
-
-    // Start dragging
-    function startDrag(e) {
-      if (!editMode) return;
-      e.preventDefault();
-      
-      draggingPoint = e.target;
-      draggingPoint.classList.add('dragging');
-      
-      document.addEventListener('mousemove', drag);
-      document.addEventListener('mouseup', endDrag);
-      document.addEventListener('touchmove', drag, { passive: false });
-      document.addEventListener('touchend', endDrag);
-      
-      applyEditBtn.classList.remove('hidden');
-    }
-
-    // Dragging
-    function drag(e) {
-      if (!draggingPoint) return;
-      e.preventDefault();
-      
-      const container = document.getElementById('canvas-container');
-      const containerRect = container.getBoundingClientRect();
-      const canvasWidth = outputCanvas.width;
-      const canvasHeight = outputCanvas.height;
-      
-      const scaleX = containerRect.width / canvasWidth;
-      const scaleY = containerRect.height / canvasHeight;
-      
-      let clientX, clientY;
-      if (e.touches) {
-        clientX = e.touches[0].clientX;
-        clientY = e.touches[0].clientY;
-      } else {
-        clientX = e.clientX;
-        clientY = e.clientY;
-      }
-      
-      let x = clientX - containerRect.left;
-      let y = clientY - containerRect.top;
-      
-      // Clamp to container bounds
-      x = Math.max(0, Math.min(x, containerRect.width));
-      y = Math.max(0, Math.min(y, containerRect.height));
-      
-      draggingPoint.style.left = `${x}px`;
-      draggingPoint.style.top = `${y}px`;
-      
-      // Update landmark data
-      const index = parseInt(draggingPoint.dataset.index);
-      const newX = x / (canvasWidth * scaleX) * canvasWidth / canvasWidth;
-      const newY = y / (canvasHeight * scaleY) * canvasHeight / canvasHeight;
-      
-      editedLandmarks[index].x = x / containerRect.width;
-      editedLandmarks[index].y = y / containerRect.height;
-      editedLandmarks[index].edited = true;
-      
-        // Update corresponding label position
-        const labels = landmarkPoints.querySelectorAll('.landmark-label');
-        labels.forEach(label => {
-          if (label.textContent === draggingPoint.dataset.name) {
-            label.style.left = `${x}px`;
-            label.style.top = `${y - 20}px`;
-          }
-        });
-    }
-
-    // End dragging
-    function endDrag() {
-      if (draggingPoint) {
-        draggingPoint.classList.remove('dragging');
-        draggingPoint = null;
-      }
-      
-      document.removeEventListener('mousemove', drag);
-      document.removeEventListener('mouseup', endDrag);
-      document.removeEventListener('touchmove', drag);
-      document.removeEventListener('touchend', endDrag);
-    }
-
-    // Update landmark point colors based on edit status
-    function updateLandmarkPointColors() {
-      const points = landmarkPoints.querySelectorAll('.landmark-point');
-      points.forEach(point => {
-        const index = parseInt(point.dataset.index);
-        if (editedLandmarks[index].edited) {
-          point.classList.remove('landmark-original');
-          point.classList.add('landmark-edited');
-        } else {
-          point.classList.remove('landmark-edited');
-          point.classList.add('landmark-original');
-        }
-      });
-    }
-
-    // Toggle edit mode
-    function toggleEditMode() {
-      editMode = !editMode;
-      editModeBtn.textContent = `✏️ Edit Mode: ${editMode ? 'ON' : 'OFF'}`;
-      editModeBtn.classList.toggle('bg-yellow-500', editMode);
-      editModeBtn.classList.toggle('text-white', editMode);
-      editModeBtn.classList.toggle('bg-yellow-100', !editMode);
-      editModeBtn.classList.toggle('text-yellow-700', !editMode);
-      outputCanvas.classList.toggle('edit-mode', editMode);
-    }
-
-    // Toggle show original
-    function toggleShowOriginal() {
-      showOriginal = !showOriginal;
-      showOriginalBtn.textContent = `👁️ Show Original: ${showOriginal ? 'ON' : 'OFF'}`;
-      
-      // Update landmark point visibility
-      const points = landmarkPoints.querySelectorAll('.landmark-point');
-      points.forEach(point => {
-        const index = parseInt(point.dataset.index);
-        if (editedLandmarks[index].edited && !showOriginal) {
-          point.style.opacity = '1';
-        } else if (editedLandmarks[index].edited && showOriginal) {
-          point.style.opacity = '0.7';
-        }
-      });
-      
-      if (editedLandmarks) {
-        drawOverlay(showOriginal ? originalLandmarks : editedLandmarks, analysisData.angles);
-      }
-    }
-
-    // Apply edit
-    function applyEdit() {
-      recalculateFromEditedLandmarks();
-      applyEditBtn.classList.add('hidden');
-      
-      // Show comparison
-      showComparison();
-    }
-
-    // Show comparison view
-    function showComparison() {
-      const comparisonDiv = document.createElement('div');
-      comparisonDiv.id = 'comparison-view';
-      comparisonDiv.className = 'mt-4 p-4 bg-gray-50 rounded-xl';
-      comparisonDiv.innerHTML = `
-        <h3 class="text-lg font-bold text-gray-800 mb-4">📊 Perbandingan Original vs Edited</h3>
-        <div class="comparison-container">
-          <div class="comparison-original relative">
-            <div class="comparison-label">Original</div>
-            <canvas id="comparison-original-canvas" class="w-full rounded-lg"></canvas>
-          </div>
-          <div class="comparison-edited relative">
-            <div class="comparison-label">Edited</div>
-            <canvas id="comparison-edited-canvas" class="w-full rounded-lg"></canvas>
-          </div>
-        </div>
-        <div class="mt-4 text-sm text-gray-600">
-          <p><strong>Sisi Terdeteksi:</strong> ${detectedSide === 'left' ? 'Kiri' : 'Kanan'}</p>
-          <p><strong>Original Angles:</strong> Knee ${analysisData.angles.knee}° | Hip ${analysisData.angles.hip}° | Ankle ${analysisData.angles.ankle}° | Shoulder ${analysisData.angles.shoulder}°</p>
-        </div>
-      `;
-      
-      // Remove existing comparison if any
-      const existing = document.getElementById('comparison-view');
-      if (existing) existing.remove();
-      
-      // Add after canvas
-      outputCanvas.parentElement.parentElement.appendChild(comparisonDiv);
-      
-      // Draw comparison canvases
-      drawComparisonCanvas('comparison-original-canvas', originalLandmarks);
-      drawComparisonCanvas('comparison-edited-canvas', editedLandmarks);
-    }
-
-    // Draw comparison canvas
-    function drawComparisonCanvas(canvasId, landmarks) {
-      const canvas = document.getElementById(canvasId);
-      if (!canvas || !currentImage) return;
-      
-      const ctx = canvas.getContext('2d');
-      canvas.width = currentImage.width / 2;
-      canvas.height = currentImage.height / 2;
-      
-      ctx.drawImage(currentImage, 0, 0, canvas.width, canvas.height);
-      
-      // Draw skeleton based on detected side
-      const connections = detectedSide === 'left' ? [
-        [11, 23], [23, 24], [11, 13], [13, 15],
-        [23, 25], [25, 27], [27, 29], [29, 31],
-      ] : [
-        [12, 24], [23, 24], [12, 14], [14, 16],
-        [24, 26], [26, 28], [28, 30], [30, 32],
+      // Key landmarks for editing
+      const editableLandmarksLeft = [
+        { index: 11, name: 'shoulder', label: 'Shoulder' },
+        { index: 13, name: 'elbow', label: 'Elbow' },
+        { index: 15, name: 'wrist', label: 'Wrist' },
+        { index: 23, name: 'hip', label: 'Hip' },
+        { index: 25, name: 'knee', label: 'Knee' },
+        { index: 27, name: 'ankle', label: 'Ankle' },
+        { index: 29, name: 'heel', label: 'Heel' },
+        { index: 31, name: 'toes', label: 'Toes' },
       ];
 
-      ctx.strokeStyle = '#3b82f6';
-      ctx.lineWidth = 2;
-      
-      connections.forEach(([i, j]) => {
-        const p1 = landmarks[i];
-        const p2 = landmarks[j];
-        
-        if (p1 && p2 && p1.visibility > 0.5 && p2.visibility > 0.5) {
-          ctx.beginPath();
-          ctx.moveTo(p1.x * canvas.width, p1.y * canvas.height);
-          ctx.lineTo(p2.x * canvas.width, p2.y * canvas.height);
-          ctx.stroke();
+      const editableLandmarksRight = [
+        { index: 12, name: 'shoulder', label: 'Shoulder' },
+        { index: 14, name: 'elbow', label: 'Elbow' },
+        { index: 16, name: 'wrist', label: 'Wrist' },
+        { index: 24, name: 'hip', label: 'Hip' },
+        { index: 26, name: 'knee', label: 'Knee' },
+        { index: 28, name: 'ankle', label: 'Ankle' },
+        { index: 30, name: 'heel', label: 'Heel' },
+        { index: 32, name: 'toes', label: 'Toes' },
+      ];
+      let editableLandmarks = [];
+
+      // DOM Elements
+      const uploadArea = document.getElementById('upload-area');
+      const fileInput = document.getElementById('file-input');
+      const uploadPlaceholder = document.getElementById('upload-placeholder');
+      const fileInfo = document.getElementById('file-info');
+      const fileName = document.getElementById('file-name');
+      const fileSize = document.getElementById('file-size');
+      const fileIcon = document.getElementById('file-icon');
+      const removeBtn = document.getElementById('remove-btn');
+      const outputCanvas = document.getElementById('output-canvas');
+      const canvasPlaceholder = document.getElementById('canvas-placeholder');
+      const loadingOverlay = document.getElementById('loading-overlay');
+      const loadingStatus = document.getElementById('loading-status');
+      const analyzeBtn = document.getElementById('analyze-btn');
+      const resetBtn = document.getElementById('reset-btn');
+      const angleResults = document.getElementById('angle-results');
+      const landmarksData = document.getElementById('landmarks-data');
+      const exportJsonBtn = document.getElementById('export-json-btn');
+      const copyJsonBtn = document.getElementById('copy-json-btn');
+      const exportCsvBtn = document.getElementById('export-csv-btn');
+      const complexitySelect = document.getElementById('complexity-select');
+      const detectionConf = document.getElementById('detection-conf');
+      const detectionConfValue = document.getElementById('detection-conf-value');
+      const editControls = document.getElementById('edit-controls');
+      const editModeBtn = document.getElementById('edit-mode-btn');
+      const showOriginalBtn = document.getElementById('show-original-btn');
+      const applyEditBtn = document.getElementById('apply-edit-btn');
+      const resetPointBtn = document.getElementById('reset-point-btn');
+      const resetAllBtn = document.getElementById('reset-all-btn');
+      const landmarkPoints = document.getElementById('landmark-points');
+      const detectedSideBadge = document.getElementById('detected-side-badge');
+
+      console.log('All DOM elements loaded');
+
+      // ========== FILE UPLOAD ==========
+      fileInput.addEventListener('change', function(e) {
+        console.log('File input changed', e.target.files);
+        if (e.target.files && e.target.files[0]) {
+          handleFile(e.target.files[0]);
         }
       });
 
-      // Draw key landmarks based on detected side
-      const keyLandmarks = detectedSide === 'left' ? [11, 13, 15, 23, 25, 27, 29, 31] : [12, 14, 16, 24, 26, 28, 30, 32];
-      
-      keyLandmarks.forEach(i => {
-        const p = landmarks[i];
-        if (p && p.visibility > 0.5) {
-          ctx.fillStyle = p.edited ? '#22c55e' : '#ef4444';
-          ctx.beginPath();
-          ctx.arc(p.x * canvas.width, p.y * canvas.height, 4, 0, 2 * Math.PI);
-          ctx.fill();
+      uploadArea.addEventListener('dragover', function(e) {
+        e.preventDefault();
+        uploadArea.classList.add('border-blue-500', 'bg-blue-50');
+      });
+
+      uploadArea.addEventListener('dragleave', function(e) {
+        e.preventDefault();
+        uploadArea.classList.remove('border-blue-500', 'bg-blue-50');
+      });
+
+      uploadArea.addEventListener('drop', function(e) {
+        e.preventDefault();
+        uploadArea.classList.remove('border-blue-500', 'bg-blue-50');
+        if (e.dataTransfer.files && e.dataTransfer.files[0]) {
+          handleFile(e.dataTransfer.files[0]);
         }
       });
-    }
 
-    // Reset selected point
-    function resetSelectedPoint() {
-      if (selectedPoint) {
-        const index = parseInt(selectedPoint.dataset.index);
-        editedLandmarks[index] = JSON.parse(JSON.stringify(originalLandmarks[index]));
-        editedLandmarks[index].edited = false;
+      function handleFile(file) {
+        console.log('handleFile called:', file.name);
         
-        // Update point position
-        const container = document.getElementById('canvas-container');
-        const containerRect = container.getBoundingClientRect();
-        const x = originalLandmarks[index].x * outputCanvas.width * (containerRect.width / outputCanvas.width);
-        const y = originalLandmarks[index].y * outputCanvas.height * (containerRect.height / outputCanvas.height);
+        var isImage = file.type.startsWith('image/');
+        var isVideo = file.type.startsWith('video/');
         
-        selectedPoint.style.left = `${x}px`;
-        selectedPoint.style.top = `${y}px`;
+        if (!isImage && !isVideo) {
+          alert('Hanya file gambar atau video yang diterima');
+          return;
+        }
         
-        updateLandmarkPointColors();
-        recalculateFromEditedLandmarks();
-        selectedPoint = null;
-      } else {
-        alert('Klik pada titik landmarks terlebih dahulu');
+        currentFile = file;
+        currentMediaType = isImage ? 'image' : 'video';
+        
+        uploadPlaceholder.classList.add('hidden');
+        fileInfo.classList.remove('hidden');
+        fileName.textContent = file.name;
+        fileSize.textContent = (file.size / 1024 / 1024).toFixed(2) + ' MB';
+        fileIcon.textContent = isImage ? '🖼️' : '🎬';
+        analyzeBtn.disabled = false;
+        
+        if (isImage) {
+          var img = new Image();
+          img.onload = function() {
+            currentImage = img;
+            outputCanvas.width = img.width;
+            outputCanvas.height = img.height;
+            var ctx = outputCanvas.getContext('2d');
+            ctx.drawImage(img, 0, 0);
+            canvasPlaceholder.classList.add('hidden');
+          };
+          img.src = URL.createObjectURL(file);
+        }
       }
-    }
 
-    // Reset all points
-    function resetAllPoints() {
-      if (!originalLandmarks) return;
-      
-      editedLandmarks = JSON.parse(JSON.stringify(originalLandmarks));
-      
-      // Reset all point positions
-      const points = landmarkPoints.querySelectorAll('.landmark-point');
-      const container = document.getElementById('canvas-container');
-      const containerRect = container.getBoundingClientRect();
-      
-      points.forEach(point => {
-        const index = parseInt(point.dataset.index);
-        const x = originalLandmarks[index].x * outputCanvas.width * (containerRect.width / outputCanvas.width);
-        const y = originalLandmarks[index].y * outputCanvas.height * (containerRect.height / outputCanvas.height);
+      // ========== MEDIAPIPE INIT ==========
+      async function initPose() {
+        if (poseLandmarker) return poseLandmarker;
         
-        point.style.left = `${x}px`;
-        point.style.top = `${y}px`;
+        loadingStatus.textContent = 'Memuat MediaPipe...';
         
-        editedLandmarks[index].edited = false;
-      });
-      
-      updateLandmarkPointColors();
-      recalculateFromEditedLandmarks();
-      applyEditBtn.classList.add('hidden');
-      
-      // Remove comparison view
-      const comparison = document.getElementById('comparison-view');
-      if (comparison) comparison.remove();
-    }
-
-    // Update angle display
-    function updateAngleDisplay(angles) {
-      const getAngleStatus = (angle, type) => {
-        const ranges = {
-          knee: { optimal: [145, 150], acceptable: [140, 155] },
-          hip: { optimal: [85, 95], acceptable: [80, 100] },
-          ankle: { optimal: [15, 25], acceptable: [10, 30] },
-          shoulder: { optimal: [65, 80], acceptable: [60, 90] }
+        if (!window.FilesetResolver || !window.PoseLandmarker) {
+          throw new Error('MediaPipe belum dimuat. Pastikan koneksi internet aktif dan refresh halaman.');
+        }
+        
+        var vision = await window.FilesetResolver.forVisionTasks(
+          "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.18/wasm"
+        );
+        
+        var modelName = complexitySelect.value;
+        var modelUrl = {
+          lite: "https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task",
+          full: "https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_full/float16/1/pose_landmarker_full.task",
+          heavy: "https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_heavy/float16/1/pose_landmarker_heavy.task"
         };
         
-        const range = ranges[type] || { optimal: [0, 180], acceptable: [0, 180] };
+        poseLandmarker = await window.PoseLandmarker.createFromOptions(vision, {
+          baseOptions: {
+            modelAssetPath: modelUrl[modelName],
+            delegate: "GPU"
+          },
+          runningMode: "IMAGE",
+          numPoses: 1,
+          minPoseDetectionConfidence: parseFloat(detectionConf.value),
+          minPosePresenceConfidence: 0.5,
+          minTrackingConfidence: 0.5
+        });
         
-        if (angle === null) return { status: 'no_data', label: 'No Data', class: 'bg-gray-100' };
-        
-        if (angle >= range.optimal[0] && angle <= range.optimal[1]) {
-          return { status: 'optimal', label: 'Optimal', class: 'angle-optimal' };
-        } else if (angle >= range.acceptable[0] && angle <= range.acceptable[1]) {
-          return { status: 'acceptable', label: 'Acceptable', class: 'angle-acceptable' };
-        } else {
-          return { status: 'needs_work', label: 'Needs Adjustment', class: 'angle-needs-work' };
-        }
-      };
-
-      const angleTypes = [
-        { key: 'knee', label: 'Knee Angle', icon: '🦵' },
-        { key: 'hip', label: 'Hip Angle', icon: '🦴' },
-        { key: 'ankle', label: 'Ankle Angle', icon: '🦶' },
-        { key: 'shoulder', label: 'Shoulder Angle', icon: '💪' },
-        { key: 'torso', label: 'Torso Angle', icon: '🧍' }
-      ];
-
-      angleResults.innerHTML = angleTypes.map(({ key, label, icon }) => {
-        const angle = angles[key];
-        const { status, label: statusLabel, class: statusClass } = getAngleStatus(angle, key);
-        
-        return `
-          <div class="result-card ${statusClass} p-4 rounded-xl">
-            <div class="flex items-center justify-between">
-              <div class="flex items-center gap-3">
-                <span class="text-2xl">${icon}</span>
-                <div>
-                  <p class="font-semibold text-gray-800">${label}</p>
-                  <p class="text-sm text-gray-600">Range: ${getRangeText(key)}</p>
-                </div>
-              </div>
-              <div class="text-right">
-                <p class="text-3xl font-bold text-gray-800">${angle !== null ? angle + '°' : '-'}</p>
-                <p class="text-sm font-medium ${status === 'optimal' ? 'text-green-600' : status === 'acceptable' ? 'text-yellow-600' : status === 'needs_work' ? 'text-red-600' : 'text-gray-400'}">${statusLabel}</p>
-              </div>
-            </div>
-          </div>
-        `;
-      }).join('');
-    }
-
-    // Get range text for display
-    function getRangeText(type) {
-      const ranges = {
-        knee: '145-150°',
-        hip: '85-95°',
-        ankle: '15-25°',
-        shoulder: '65-80°',
-        torso: '-'
-      };
-      return ranges[type] || '-';
-    }
-
-    // Update landmarks display
-    function updateLandmarksDisplay(landmarks) {
-      landmarksData.innerHTML = `
-        <div class="grid grid-cols-1 gap-2 text-sm">
-          ${Object.entries(landmarks).map(([key, value]) => {
-            if (!value) return '';
-            const isEdited = value.edited;
-            const isCalculated = value.calculated;
-            const bgColor = isEdited ? 'bg-green-50' : isCalculated ? 'bg-yellow-50' : 'bg-gray-50';
-            const textColor = isEdited ? 'text-green-700' : isCalculated ? 'text-yellow-700' : 'text-gray-700';
-            const icon = isEdited ? '✏️' : isCalculated ? '📐' : '';
-            
-            return `
-              <div class="p-2 ${bgColor} rounded ${isEdited ? 'border border-green-300' : ''}">
-                <span class="font-medium ${textColor}">${key.replace(/_/g, ' ')} ${icon}:</span>
-                <span class="text-gray-600 ml-1">(${value.x}, ${value.y})</span>
-              </div>
-            `;
-          }).join('')}
-        </div>
-      `;
-    }
-
-    // Update pedal info
-    function updatePedalInfo(ballOfFoot) {
-      if (ballOfFoot) {
-        pedalInfo.innerHTML = `
-          <div class="space-y-2">
-            <p><strong>Position:</strong> (${ballOfFoot.x}, ${ballOfFoot.y})</p>
-            <p><strong>Formula:</strong> Heel + (Toes - Heel) × 0.75</p>
-            <p class="text-xs text-gray-500">Visibilitas: ${(ballOfFoot.visibility * 100).toFixed(0)}%</p>
-          </div>
-        `;
+        return poseLandmarker;
       }
-    }
 
-    // Draw overlay on canvas
-    function drawOverlay(landmarks, angles) {
-      const ctx = outputCanvas.getContext('2d');
-      
-      if (currentMediaType === 'image' && currentImage) {
+      // ========== ANALYSIS ==========
+      async function analyzeImage() {
+        if (!currentFile || currentMediaType !== 'image') return;
+        
+        showLoading(true);
+        loadingStatus.textContent = 'Menganalisis gambar...';
+        
+        try {
+          await initPose();
+          
+          var results = poseLandmarker.detect(currentImage);
+          console.log('Results:', results);
+          
+          if (results.landmarks && results.landmarks.length > 0) {
+            var landmarks = results.landmarks[0];
+            processPoseData(landmarks);
+            showEditControls(true);
+          } else {
+            alert('Tidak terdeteksi pose. Pastikan gambar menampilkan seluruh tubuh dari samping.');
+          }
+          
+          showLoading(false);
+        } catch (error) {
+          console.error('Error:', error);
+          alert('Error: ' + error.message);
+          showLoading(false);
+        }
+      }
+
+      function processPoseData(landmarks) {
+        detectedSide = detectSide(landmarks);
+        editableLandmarks = detectedSide === 'left' ? editableLandmarksLeft : editableLandmarksRight;
+        
+        detectedSideBadge.classList.remove('hidden');
+        detectedSideBadge.textContent = 'Sisi: ' + (detectedSide === 'left' ? 'Kiri' : 'Kanan');
+        
+        var idx = {
+          shoulder: detectedSide === 'left' ? 11 : 12,
+          elbow: detectedSide === 'left' ? 13 : 14,
+          wrist: detectedSide === 'left' ? 15 : 16,
+          hip: detectedSide === 'left' ? 23 : 24,
+          knee: detectedSide === 'left' ? 25 : 26,
+          ankle: detectedSide === 'left' ? 27 : 28,
+          heel: detectedSide === 'left' ? 29 : 30,
+          toes: detectedSide === 'left' ? 31 : 32
+        };
+
+        var shoulder = landmarks[idx.shoulder];
+        var elbow = landmarks[idx.elbow];
+        var wrist = landmarks[idx.wrist];
+        var hip = landmarks[idx.hip];
+        var knee = landmarks[idx.knee];
+        var ankle = landmarks[idx.ankle];
+        var heel = landmarks[idx.heel];
+        var toes = landmarks[idx.toes];
+
+        var ballOfFoot = calculateBallOfFoot(heel, toes);
+
+        analysisData = {
+          timestamp: new Date().toISOString(),
+          detectedSide: detectedSide,
+          landmarks: {
+            shoulder: { x: round(shoulder.x), y: round(shoulder.y), visibility: round(shoulder.visibility || 0) },
+            elbow: { x: round(elbow.x), y: round(elbow.y), visibility: round(elbow.visibility || 0) },
+            wrist: { x: round(wrist.x), y: round(wrist.y), visibility: round(wrist.visibility || 0) },
+            hip: { x: round(hip.x), y: round(hip.y), visibility: round(hip.visibility || 0) },
+            knee: { x: round(knee.x), y: round(knee.y), visibility: round(knee.visibility || 0) },
+            ankle: { x: round(ankle.x), y: round(ankle.y), visibility: round(ankle.visibility || 0) },
+            heel: { x: round(heel.x), y: round(heel.y), visibility: round(heel.visibility || 0) },
+            toes: { x: round(toes.x), y: round(toes.y), visibility: round(toes.visibility || 0) },
+            ball_of_foot: ballOfFoot ? { x: round(ballOfFoot.x), y: round(ballOfFoot.y), calculated: true } : null
+          },
+          angles: {
+            knee: calculateAngle(hip, knee, ankle),
+            hip: calculateAngle(shoulder, hip, knee),
+            ankle: ballOfFoot ? calculateAngle(knee, ankle, ballOfFoot) : null,
+            shoulder: calculateAngle(elbow, shoulder, hip),
+            torso: calculateTorsoAngle(shoulder, hip)
+          },
+          raw_landmarks: landmarks.map(function(l, i) {
+            return { index: i, x: round(l.x), y: round(l.y), visibility: round(l.visibility || 0) };
+          })
+        };
+
+        originalLandmarks = landmarks.slice();
+        editedLandmarks = landmarks.map(function(l) { return Object.assign({}, l); });
+
+        updateAngleDisplay(analysisData.angles);
+        updateLandmarksDisplay(analysisData.landmarks);
+        enableExportButtons();
+        drawOverlay(landmarks);
+        createLandmarkPoints(landmarks);
+      }
+
+      // ========== UTILITY FUNCTIONS ==========
+      function calculateBallOfFoot(heel, toes) {
+        if (!heel || !toes) return null;
+        return {
+          x: heel.x + (toes.x - heel.x) * 0.75,
+          y: heel.y + (toes.y - heel.y) * 0.75,
+          z: (heel.z || 0) + ((toes.z || 0) - (heel.z || 0)) * 0.75,
+          visibility: Math.min(heel.visibility || 0, toes.visibility || 0),
+          calculated: true
+        };
+      }
+
+      function detectSide(landmarks) {
+        var leftVis = (landmarks[23].visibility || 0) + (landmarks[25].visibility || 0) + (landmarks[27].visibility || 0);
+        var rightVis = (landmarks[24].visibility || 0) + (landmarks[26].visibility || 0) + (landmarks[28].visibility || 0);
+        return leftVis >= rightVis ? 'left' : 'right';
+      }
+
+      function calculateAngle(p1, p2, p3) {
+        var radians = Math.atan2(p3.y - p2.y, p3.x - p2.x) - Math.atan2(p1.y - p2.y, p1.x - p2.x);
+        var degrees = Math.abs((radians * 180) / Math.PI);
+        if (degrees > 180) degrees = 360 - degrees;
+        return round(degrees);
+      }
+
+      function calculateTorsoAngle(shoulder, hip) {
+        var dx = shoulder.x - hip.x;
+        var dy = shoulder.y - hip.y;
+        return round(Math.abs(Math.atan2(dx, dy) * (180 / Math.PI)));
+      }
+
+      function round(value) {
+        return Math.round(value * 100) / 100;
+      }
+
+      function showLoading(show) {
+        loadingOverlay.classList.toggle('hidden', !show);
+      }
+
+      function showEditControls(show) {
+        editControls.classList.toggle('hidden', !show);
+      }
+
+      function enableExportButtons() {
+        exportJsonBtn.disabled = false;
+        copyJsonBtn.disabled = false;
+        exportCsvBtn.disabled = false;
+      }
+
+      // ========== DRAWING ==========
+      function drawOverlay(landmarks) {
+        if (!currentImage) return;
+        
+        var ctx = outputCanvas.getContext('2d');
         outputCanvas.width = currentImage.width;
         outputCanvas.height = currentImage.height;
         ctx.drawImage(currentImage, 0, 0);
-        drawSkeleton(ctx, landmarks, angles, currentImage.width, currentImage.height);
+        drawSkeleton(ctx, landmarks);
       }
-    }
 
-    // Draw skeleton overlay
-    function drawSkeleton(ctx, landmarks, angles, width, height) {
-      // Define connections based on detected side
-      const connections = detectedSide === 'left' ? [
-        [11, 23], [23, 24],
-        [11, 13], [13, 15],
-        [23, 25], [25, 27], [27, 29], [29, 31],
-      ] : [
-        [12, 24], [23, 24],
-        [12, 14], [14, 16],
-        [24, 26], [26, 28], [28, 30], [30, 32],
-      ];
+      function drawSkeleton(ctx, landmarks) {
+        var connections = detectedSide === 'left' ? 
+          [[11,23],[23,24],[11,13],[13,15],[23,25],[25,27],[27,29],[29,31]] :
+          [[12,24],[23,24],[12,14],[14,16],[24,26],[26,28],[28,30],[30,32]];
 
-      // Draw connections
-      ctx.strokeStyle = '#3b82f6';
-      ctx.lineWidth = 3;
-      
-      connections.forEach(([i, j]) => {
-        const p1 = landmarks[i];
-        const p2 = landmarks[j];
+        var w = outputCanvas.width;
+        var h = outputCanvas.height;
+
+        ctx.strokeStyle = '#3b82f6';
+        ctx.lineWidth = 3;
         
-        if (p1 && p2 && p1.visibility > 0.5 && p2.visibility > 0.5) {
+        connections.forEach(function(conn) {
+          var p1 = landmarks[conn[0]];
+          var p2 = landmarks[conn[1]];
+          if (p1 && p2 && (p1.visibility || 0) > 0.5 && (p2.visibility || 0) > 0.5) {
+            ctx.beginPath();
+            ctx.moveTo(p1.x * w, p1.y * h);
+            ctx.lineTo(p2.x * w, p2.y * h);
+            ctx.stroke();
+          }
+        });
+
+        var heelIdx = detectedSide === 'left' ? 29 : 30;
+        var toesIdx = detectedSide === 'left' ? 31 : 32;
+        var ballOfFoot = calculateBallOfFoot(landmarks[heelIdx], landmarks[toesIdx]);
+        if (ballOfFoot && (landmarks[heelIdx].visibility || 0) > 0.5) {
+          ctx.strokeStyle = '#f59e0b';
+          ctx.lineWidth = 4;
           ctx.beginPath();
-          ctx.moveTo(p1.x * width, p1.y * height);
-          ctx.lineTo(p2.x * width, p2.y * height);
+          ctx.moveTo(landmarks[heelIdx].x * w, landmarks[heelIdx].y * h);
+          ctx.lineTo(ballOfFoot.x * w, ballOfFoot.y * h);
           ctx.stroke();
         }
-      });
 
-      // Draw ball of foot line (heel to ball)
-      const heelIdx = detectedSide === 'left' ? 29 : 30;
-      const toesIdx = detectedSide === 'left' ? 31 : 32;
-      const heel = landmarks[heelIdx];
-      const ballOfFoot = calculateBallOfFoot(landmarks[heelIdx], landmarks[toesIdx]);
-      if (heel && ballOfFoot && heel.visibility > 0.5) {
-        ctx.strokeStyle = '#f59e0b';
-        ctx.lineWidth = 4;
-        ctx.beginPath();
-        ctx.moveTo(heel.x * width, heel.y * height);
-        ctx.lineTo(ballOfFoot.x * width, ballOfFoot.y * height);
-        ctx.stroke();
-      }
+        var keyLandmarks = detectedSide === 'left' ? [11,13,15,23,25,27,29,31] : [12,14,16,24,26,28,30,32];
+        keyLandmarks.forEach(function(i) {
+          var p = landmarks[i];
+          if (p && (p.visibility || 0) > 0.5) {
+            ctx.fillStyle = '#ef4444';
+            ctx.beginPath();
+            ctx.arc(p.x * w, p.y * h, 8, 0, 2 * Math.PI);
+            ctx.fill();
+            ctx.strokeStyle = '#ffffff';
+            ctx.lineWidth = 2;
+            ctx.stroke();
+          }
+        });
 
-      // Draw key landmarks based on detected side
-      const keyLandmarks = detectedSide === 'left' ? [11, 13, 15, 23, 25, 27, 29, 31] : [12, 14, 16, 24, 26, 28, 30, 32];
-      
-      keyLandmarks.forEach(i => {
-        const p = landmarks[i];
-        if (p && p.visibility > 0.5) {
-          ctx.fillStyle = p.edited ? '#22c55e' : '#ef4444';
+        if (ballOfFoot && (ballOfFoot.visibility || 0) > 0.5) {
+          ctx.fillStyle = '#f59e0b';
           ctx.beginPath();
-          ctx.arc(p.x * width, p.y * height, 8, 0, 2 * Math.PI);
+          ctx.arc(ballOfFoot.x * w, ballOfFoot.y * h, 10, 0, 2 * Math.PI);
           ctx.fill();
-          
           ctx.strokeStyle = '#ffffff';
           ctx.lineWidth = 2;
           ctx.stroke();
         }
+
+        canvasPlaceholder.classList.add('hidden');
+      }
+
+      // ========== LANDMARK POINTS ==========
+      function createLandmarkPoints(landmarks) {
+        landmarkPoints.innerHTML = '';
+        
+        var containerRect = document.getElementById('canvas-container').getBoundingClientRect();
+        var scaleX = containerRect.width / outputCanvas.width;
+        var scaleY = containerRect.height / outputCanvas.height;
+
+        editableLandmarks.forEach(function(item) {
+          var point = landmarks[item.index];
+          if (!point || (point.visibility || 0) < 0.3) return;
+
+          var div = document.createElement('div');
+          div.className = 'landmark-point landmark-original pointer-events-auto';
+          div.dataset.index = item.index;
+          div.dataset.name = item.name;
+          
+          var x = point.x * outputCanvas.width * scaleX;
+          var y = point.y * outputCanvas.height * scaleY;
+          
+          div.style.left = x + 'px';
+          div.style.top = y + 'px';
+          
+          div.addEventListener('mousedown', startDrag);
+          
+          landmarkPoints.appendChild(div);
+        });
+      }
+
+      function startDrag(e) {
+        if (!editMode) return;
+        e.preventDefault();
+        draggingPoint = e.target;
+        draggingPoint.classList.add('dragging');
+        document.addEventListener('mousemove', drag);
+        document.addEventListener('mouseup', endDrag);
+        applyEditBtn.classList.remove('hidden');
+      }
+
+      function drag(e) {
+        if (!draggingPoint) return;
+        
+        var container = document.getElementById('canvas-container');
+        var containerRect = container.getBoundingClientRect();
+        
+        var x = e.clientX - containerRect.left;
+        var y = e.clientY - containerRect.top;
+        
+        x = Math.max(0, Math.min(x, containerRect.width));
+        y = Math.max(0, Math.min(y, containerRect.height));
+        
+        draggingPoint.style.left = x + 'px';
+        draggingPoint.style.top = y + 'px';
+        
+        var index = parseInt(draggingPoint.dataset.index);
+        editedLandmarks[index].x = x / containerRect.width;
+        editedLandmarks[index].y = y / containerRect.height;
+        editedLandmarks[index].edited = true;
+      }
+
+      function endDrag() {
+        if (draggingPoint) draggingPoint.classList.remove('dragging');
+        draggingPoint = null;
+        document.removeEventListener('mousemove', drag);
+        document.removeEventListener('mouseup', endDrag);
+      }
+
+      function toggleEditMode() {
+        editMode = !editMode;
+        editModeBtn.textContent = '✏️ Edit Mode: ' + (editMode ? 'ON' : 'OFF');
+        outputCanvas.classList.toggle('edit-mode', editMode);
+      }
+
+      function applyEdit() {
+        recalculateAngles();
+        applyEditBtn.classList.add('hidden');
+      }
+
+      function recalculateAngles() {
+        var idx = {
+          shoulder: detectedSide === 'left' ? 11 : 12,
+          elbow: detectedSide === 'left' ? 13 : 14,
+          hip: detectedSide === 'left' ? 23 : 24,
+          knee: detectedSide === 'left' ? 25 : 26,
+          ankle: detectedSide === 'left' ? 27 : 28,
+          heel: detectedSide === 'left' ? 29 : 30,
+          toes: detectedSide === 'left' ? 31 : 32
+        };
+
+        var shoulder = editedLandmarks[idx.shoulder];
+        var elbow = editedLandmarks[idx.elbow];
+        var hip = editedLandmarks[idx.hip];
+        var knee = editedLandmarks[idx.knee];
+        var ankle = editedLandmarks[idx.ankle];
+        var heel = editedLandmarks[idx.heel];
+        var toes = editedLandmarks[idx.toes];
+        var ballOfFoot = calculateBallOfFoot(heel, toes);
+
+        analysisData.angles = {
+          knee: calculateAngle(hip, knee, ankle),
+          hip: calculateAngle(shoulder, hip, knee),
+          ankle: ballOfFoot ? calculateAngle(knee, ankle, ballOfFoot) : null,
+          shoulder: calculateAngle(elbow, shoulder, hip),
+          torso: calculateTorsoAngle(shoulder, hip)
+        };
+
+        updateAngleDisplay(analysisData.angles);
+        drawOverlay(editedLandmarks);
+        createLandmarkPoints(editedLandmarks);
+      }
+
+      function resetAllPoints() {
+        if (!originalLandmarks) return;
+        editedLandmarks = originalLandmarks.map(function(l) { return Object.assign({}, l); });
+        recalculateAngles();
+        applyEditBtn.classList.add('hidden');
+      }
+
+      // ========== UI UPDATES ==========
+      function updateAngleDisplay(angles) {
+        var html = '';
+        var items = [
+          { key: 'knee', label: 'Knee', icon: '🦵', range: '145-150°' },
+          { key: 'hip', label: 'Hip', icon: '🦴', range: '85-95°' },
+          { key: 'ankle', label: 'Ankle', icon: '🦶', range: '15-25°' },
+          { key: 'shoulder', label: 'Shoulder', icon: '💪', range: '65-80°' },
+          { key: 'torso', label: 'Torso', icon: '🧍', range: '-' }
+        ];
+
+        items.forEach(function(item) {
+          var angle = angles[item.key];
+          var statusClass = 'bg-gray-100';
+          var statusText = '-';
+          
+          if (angle !== null) {
+            if (item.key === 'knee' && angle >= 145 && angle <= 150) { statusClass = 'angle-optimal'; statusText = 'Optimal'; }
+            else if (item.key === 'hip' && angle >= 85 && angle <= 95) { statusClass = 'angle-optimal'; statusText = 'Optimal'; }
+            else if (item.key === 'ankle' && angle >= 15 && angle <= 25) { statusClass = 'angle-optimal'; statusText = 'Optimal'; }
+            else if (item.key === 'shoulder' && angle >= 65 && angle <= 80) { statusClass = 'angle-optimal'; statusText = 'Optimal'; }
+            else { statusClass = 'angle-needs-work'; statusText = 'Check'; }
+          }
+
+          html += '<div class="result-card ' + statusClass + ' p-4 rounded-xl">' +
+            '<div class="flex items-center justify-between">' +
+            '<div class="flex items-center gap-3">' +
+            '<span class="text-2xl">' + item.icon + '</span>' +
+            '<div><p class="font-semibold text-gray-800">' + item.label + '</p>' +
+            '<p class="text-sm text-gray-600">Range: ' + item.range + '</p></div></div>' +
+            '<div class="text-right"><p class="text-3xl font-bold text-gray-800">' + (angle !== null ? angle + '°' : '-') + '</p>' +
+            '<p class="text-sm font-medium">' + statusText + '</p></div></div></div>';
+        });
+
+        angleResults.innerHTML = html;
+      }
+
+      function updateLandmarksDisplay(landmarks) {
+        var html = '<div class="grid grid-cols-1 gap-2 text-sm">';
+        Object.entries(landmarks).forEach(function(entry) {
+          var key = entry[0];
+          var value = entry[1];
+          if (!value) return;
+          var bgColor = value.calculated ? 'bg-yellow-50' : 'bg-gray-50';
+          html += '<div class="p-2 ' + bgColor + ' rounded">' +
+            '<span class="font-medium text-gray-700">' + key.replace(/_/g, ' ') + ':</span> ' +
+            '<span class="text-gray-600">(' + value.x + ', ' + value.y + ')</span></div>';
+        });
+        html += '</div>';
+        landmarksData.innerHTML = html;
+      }
+
+      // ========== EXPORT ==========
+      function exportJSON() {
+        if (!analysisData) return;
+        var blob = new Blob([JSON.stringify(analysisData, null, 2)], { type: 'application/json' });
+        var url = URL.createObjectURL(blob);
+        var a = document.createElement('a');
+        a.href = url;
+        a.download = 'bike-fit-' + Date.now() + '.json';
+        a.click();
+        URL.revokeObjectURL(url);
+      }
+
+      function exportCSV() {
+        if (!analysisData) return;
+        var lines = [
+          'Parameter,Value',
+          'Timestamp,' + analysisData.timestamp,
+          'Side,' + analysisData.detectedSide,
+          '',
+          'Angles',
+          'Knee,' + analysisData.angles.knee,
+          'Hip,' + analysisData.angles.hip,
+          'Ankle,' + analysisData.angles.ankle,
+          'Shoulder,' + analysisData.angles.shoulder,
+          'Torso,' + analysisData.angles.torso
+        ];
+        var blob = new Blob([lines.join('\n')], { type: 'text/csv' });
+        var url = URL.createObjectURL(blob);
+        var a = document.createElement('a');
+        a.href = url;
+        a.download = 'bike-fit-' + Date.now() + '.csv';
+        a.click();
+        URL.revokeObjectURL(url);
+      }
+
+      // ========== RESET ==========
+      function reset() {
+        currentFile = null;
+        currentMediaType = null;
+        analysisData = null;
+        editedLandmarks = null;
+        originalLandmarks = null;
+        currentImage = null;
+        editMode = false;
+        
+        uploadPlaceholder.classList.remove('hidden');
+        fileInfo.classList.add('hidden');
+        fileInput.value = '';
+        analyzeBtn.disabled = true;
+        showEditControls(false);
+        detectedSideBadge.classList.add('hidden');
+        
+        var ctx = outputCanvas.getContext('2d');
+        ctx.clearRect(0, 0, outputCanvas.width, outputCanvas.height);
+        outputCanvas.width = 0;
+        outputCanvas.height = 0;
+        canvasPlaceholder.classList.remove('hidden');
+        landmarkPoints.innerHTML = '';
+        
+        angleResults.innerHTML = '<div class="text-center py-8 text-gray-400"><p>Belum ada hasil</p></div>';
+        landmarksData.innerHTML = '<div class="text-center py-8 text-gray-400"><p>Belum ada data</p></div>';
+        
+        exportJsonBtn.disabled = true;
+        copyJsonBtn.disabled = true;
+        exportCsvBtn.disabled = true;
+      }
+
+      // ========== EVENT LISTENERS ==========
+      removeBtn.addEventListener('click', reset);
+      analyzeBtn.addEventListener('click', analyzeImage);
+      resetBtn.addEventListener('click', reset);
+      exportJsonBtn.addEventListener('click', exportJSON);
+      exportCsvBtn.addEventListener('click', exportCSV);
+      editModeBtn.addEventListener('click', toggleEditMode);
+      applyEditBtn.addEventListener('click', applyEdit);
+      resetAllBtn.addEventListener('click', resetAllPoints);
+      
+      detectionConf.addEventListener('input', function(e) {
+        detectionConfValue.textContent = e.target.value;
       });
 
-      // Draw ball of foot point
-      if (ballOfFoot && ballOfFoot.visibility > 0.5) {
-        ctx.fillStyle = '#f59e0b';
-        ctx.beginPath();
-        ctx.arc(ballOfFoot.x * width, ballOfFoot.y * height, 10, 0, 2 * Math.PI);
-        ctx.fill();
-        
-        ctx.strokeStyle = '#ffffff';
-        ctx.lineWidth = 2;
-        ctx.stroke();
-        
-        // Label
-        ctx.fillStyle = 'rgba(0, 0, 0, 0.7)';
-        ctx.fillRect(ballOfFoot.x * width - 40, ballOfFoot.y * height - 25, 80, 18);
-        ctx.fillStyle = '#f59e0b';
-        ctx.font = 'bold 11px system-ui';
-        ctx.textAlign = 'center';
-        ctx.fillText('Ball of Foot', ballOfFoot.x * width, ballOfFoot.y * height - 12);
-      }
-
-      // Draw angle labels
-      const drawAngleLabel = (point, angle, label, color = '#1d4ed8') => {
-        if (point && point.visibility > 0.5 && angle !== null) {
-          const x = point.x * width;
-          const y = point.y * height;
-          
-          ctx.fillStyle = 'rgba(255, 255, 255, 0.9)';
-          ctx.fillRect(x - 30, y - 25, 60, 20);
-          
-          ctx.fillStyle = color;
-          ctx.font = 'bold 12px system-ui';
-          ctx.textAlign = 'center';
-          ctx.fillText(`${angle}°`, x, y - 10);
-        }
-      };
-
-      // Get indices based on detected side
-      const shoulderIdx = detectedSide === 'left' ? 11 : 12;
-      const elbowIdx = detectedSide === 'left' ? 13 : 14;
-      const hipIdx = detectedSide === 'left' ? 23 : 24;
-      const kneeIdx = detectedSide === 'left' ? 25 : 26;
-      const ankleIdx = detectedSide === 'left' ? 27 : 28;
-      const heelIdx = detectedSide === 'left' ? 29 : 30;
-      const toesIdx = detectedSide === 'left' ? 31 : 32;
-
-      drawAngleLabel(landmarks[kneeIdx], angles.knee, 'Knee', '#ef4444');
-      drawAngleLabel(landmarks[hipIdx], angles.hip, 'Hip', '#22c55e');
-      drawAngleLabel(landmarks[ankleIdx], angles.ankle, 'Ankle', '#f59e0b');
-      drawAngleLabel(landmarks[shoulderIdx], angles.shoulder, 'Shoulder', '#8b5cf6');
-
-      // Draw angle arcs
-      const drawArc = (p1, p2, p3, angle, color = '#3b82f6') => {
-        if (!p1 || !p2 || !p3 || angle === null) return;
-        if (p1.visibility < 0.5 || p2.visibility < 0.5 || p3.visibility < 0.5) return;
-
-        const x1 = p1.x * width;
-        const y1 = p1.y * height;
-        const x2 = p2.x * width;
-        const y2 = p2.y * height;
-        const x3 = p3.x * width;
-        const y3 = p3.y * height;
-
-        const startAngle = Math.atan2(y1 - y2, x1 - x2);
-        const endAngle = Math.atan2(y3 - y2, x3 - x2);
-
-        ctx.strokeStyle = color;
-        ctx.lineWidth = 2;
-        ctx.beginPath();
-        ctx.arc(x2, y2, 30, startAngle, endAngle, false);
-        ctx.stroke();
-      };
-
-      // Draw ankle angle arc using ball of foot
-      const ballOfFootForArc = calculateBallOfFoot(landmarks[heelIdx], landmarks[toesIdx]);
-      drawArc(landmarks[hipIdx], landmarks[kneeIdx], landmarks[ankleIdx], angles.knee, '#ef4444');
-      drawArc(landmarks[shoulderIdx], landmarks[hipIdx], landmarks[kneeIdx], angles.hip, '#22c55e');
-      drawArc(landmarks[kneeIdx], landmarks[ankleIdx], ballOfFootForArc, angles.ankle, '#f59e0b');
-      drawArc(landmarks[elbowIdx], landmarks[shoulderIdx], landmarks[hipIdx], angles.shoulder, '#8b5cf6');
-
-      canvasPlaceholder.classList.add('hidden');
-    }
-
-    // Enable export buttons
-    function enableExportButtons() {
-      exportJsonBtn.disabled = false;
-      copyJsonBtn.disabled = false;
-      exportCsvBtn.disabled = false;
-    }
-
-    // Export JSON
-    function exportJSON() {
-      if (!analysisData) return;
-      
-      const exportData = {
-        ...analysisData,
-        detectedSide: detectedSide,
-        sideName: detectedSide === 'left' ? 'Kiri' : 'Kanan'
-      };
-      
-      const dataStr = JSON.stringify(exportData, null, 2);
-      const blob = new Blob([dataStr], { type: 'application/json' });
-      const url = URL.createObjectURL(blob);
-      
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = `bike-fit-analysis-${Date.now()}.json`;
-      a.click();
-      
-      URL.revokeObjectURL(url);
-    }
-
-    // Copy JSON to clipboard
-    async function copyJSON() {
-      if (!analysisData) return;
-      
-      const exportData = {
-        ...analysisData,
-        detectedSide: detectedSide,
-        sideName: detectedSide === 'left' ? 'Kiri' : 'Kanan'
-      };
-      
-      try {
-        await navigator.clipboard.writeText(JSON.stringify(exportData, null, 2));
-        alert('JSON berhasil disalin ke clipboard!');
-      } catch (err) {
-        console.error('Gagal menyalin:', err);
-      }
-    }
-
-    // Export CSV
-    function exportCSV() {
-      if (!analysisData) return;
-      
-      const csvContent = [
-        'Parameter,Value',
-        `Timestamp,${analysisData.timestamp}`,
-        `File,${analysisData.file}`,
-        `Detected Side,${detectedSide === 'left' ? 'Kiri' : 'Kanan'}`,
-        `Is Edited,${analysisData.isEdited}`,
-        '',
-        'Angles',
-        `Knee,${analysisData.angles.knee}`,
-        `Hip,${analysisData.angles.hip}`,
-        `Ankle,${analysisData.angles.ankle}`,
-        `Shoulder,${analysisData.angles.shoulder}`,
-        `Torso,${analysisData.angles.torso}`,
-        '',
-        'Key Landmarks',
-        ...Object.entries(analysisData.landmarks)
-          .filter(([key, value]) => value !== null)
-          .map(([key, value]) => 
-            `${key},"x: ${value.x}, y: ${value.y}${value.edited ? ' (edited)' : ''}${value.calculated ? ' (calculated)' : ''}"`
-          )
-      ].join('\n');
-      
-      const blob = new Blob([csvContent], { type: 'text/csv' });
-      const url = URL.createObjectURL(blob);
-      
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = `bike-fit-analysis-${Date.now()}.csv`;
-      a.click();
-      
-      URL.revokeObjectURL(url);
-    }
-
-    // Analyze image
-    async function analyzeImage() {
-      if (!currentFile || currentMediaType !== 'image') return;
-      
-      showLoading(true);
-      loadingStatus.textContent = 'Menganalisis gambar...';
-      
-      try {
-        await initPose();
-        
-        const img = new Image();
-        img.onload = async () => {
-          currentImage = img;
-          await pose.send({ image: img });
-          showLoading(false);
-        };
-        img.src = URL.createObjectURL(currentFile);
-      } catch (error) {
-        console.error('Error analyzing image:', error);
-        alert('Gagal menganalisis gambar');
-        showLoading(false);
-      }
-    }
-
-    // Show/hide loading
-    function showLoading(show) {
-      loadingOverlay.classList.toggle('hidden', !show);
-    }
-
-    // Handle file selection
-    function handleFile(file) {
-      if (!file) return;
-      
-      const isImage = file.type.startsWith('image/');
-      const isVideo = file.type.startsWith('video/');
-      
-      if (!isImage && !isVideo) {
-        alert('Hanya file gambar atau video yang diterima');
-        return;
-      }
-      
-      currentFile = file;
-      currentMediaType = isImage ? 'image' : 'video';
-      
-      // Update UI
-      uploadPlaceholder.classList.add('hidden');
-      fileInfo.classList.remove('hidden');
-      fileName.textContent = file.name;
-      fileSize.textContent = `${(file.size / 1024 / 1024).toFixed(2)} MB`;
-      fileIcon.textContent = isImage ? '🖼️' : '🎬';
-      
-      analyzeBtn.disabled = false;
-      
-      // If image, show preview
-      if (isImage) {
-        const img = new Image();
-        img.onload = () => {
-          currentImage = img;
-          outputCanvas.width = img.width;
-          outputCanvas.height = img.height;
-          const ctx = outputCanvas.getContext('2d');
-          ctx.drawImage(img, 0, 0);
-          canvasPlaceholder.classList.add('hidden');
-          originalImageData = ctx.getImageData(0, 0, img.width, img.height);
-        };
-        img.src = URL.createObjectURL(file);
-      }
-    }
-
-    // Reset everything
-    function reset() {
-      currentFile = null;
-      currentMediaType = null;
-      poseResults = null;
-      analysisData = null;
-      editedLandmarks = null;
-      originalLandmarks = null;
-      originalImageData = null;
-      currentImage = null;
-      editMode = false;
-      showOriginal = true;
-      selectedPoint = null;
-      
-      // Reset UI
-      uploadPlaceholder.classList.remove('hidden');
-      fileInfo.classList.add('hidden');
-      fileInput.value = '';
-      analyzeBtn.disabled = true;
-      exportJsonBtn.disabled = true;
-      copyJsonBtn.disabled = true;
-      exportCsvBtn.disabled = true;
-      showEditControls(false);
-      applyEditBtn.classList.add('hidden');
-      editModeBtn.textContent = '✏️ Edit Mode: OFF';
-      editModeBtn.classList.remove('bg-yellow-500', 'text-white');
-      editModeBtn.classList.add('bg-yellow-100', 'text-yellow-700');
-      showOriginalBtn.textContent = '👁️ Show Original: ON';
-      detectedSideBadge.classList.add('hidden');
-      detectedSide = null;
-      editableLandmarks = [];
-      
-      // Reset canvas
-      const ctx = outputCanvas.getContext('2d');
-      ctx.clearRect(0, 0, outputCanvas.width, outputCanvas.height);
-      outputCanvas.width = 0;
-      outputCanvas.height = 0;
-      outputCanvas.classList.remove('edit-mode');
-      canvasPlaceholder.classList.remove('hidden');
-      
-      // Reset landmark points
-      landmarkPoints.innerHTML = '';
-      
-      // Remove comparison view
-      const comparison = document.getElementById('comparison-view');
-      if (comparison) comparison.remove();
-      
-      // Reset results
-      angleResults.innerHTML = '<div class="text-center py-8 text-gray-400"><p>Belum ada hasil analisis</p></div>';
-      landmarksData.innerHTML = '<div class="text-center py-8 text-gray-400"><p>Belum ada data landmarks</p></div>';
-      pedalInfo.innerHTML = 'Belum ada data';
-    }
-
-    // Event listeners
-    uploadArea.addEventListener('click', () => fileInput.click());
-    
-    fileInput.addEventListener('change', (e) => {
-      if (e.target.files[0]) {
-        handleFile(e.target.files[0]);
-      }
-    });
-
-    uploadArea.addEventListener('dragover', (e) => {
-      e.preventDefault();
-      uploadArea.classList.add('border-blue-500', 'bg-blue-50');
-    });
-
-    uploadArea.addEventListener('dragleave', () => {
-      uploadArea.classList.remove('border-blue-500', 'bg-blue-50');
-    });
-
-    uploadArea.addEventListener('drop', (e) => {
-      e.preventDefault();
-      uploadArea.classList.remove('border-blue-500', 'bg-blue-50');
-      if (e.dataTransfer.files[0]) {
-        handleFile(e.dataTransfer.files[0]);
-      }
-    });
-
-    removeBtn.addEventListener('click', reset);
-    analyzeBtn.addEventListener('click', analyzeImage);
-    resetBtn.addEventListener('click', reset);
-    exportJsonBtn.addEventListener('click', exportJSON);
-    copyJsonBtn.addEventListener('click', copyJSON);
-    exportCsvBtn.addEventListener('click', exportCSV);
-    editModeBtn.addEventListener('click', toggleEditMode);
-    showOriginalBtn.addEventListener('click', toggleShowOriginal);
-    applyEditBtn.addEventListener('click', applyEdit);
-    resetPointBtn.addEventListener('click', resetSelectedPoint);
-    resetAllBtn.addEventListener('click', resetAllPoints);
-
-    detectionConf.addEventListener('input', (e) => {
-      detectionConfValue.textContent = e.target.value;
-    });
-
-    // Initialize on load
-    window.addEventListener('load', () => {
-      console.log('Bike Fit Angle Test loaded');
+      console.log('All event listeners attached');
     });
   </script>
 </body>
