@@ -275,31 +275,29 @@
       let currentImage = null;
       let detectedSide = null;
       let poseLandmarker = null;
+      let imageWidth = 0;
+      let imageHeight = 0;
 
       // Key landmarks for editing
       const editableLandmarksLeft = [
-        { index: 7, name: 'ear', label: 'Ear' },
         { index: 11, name: 'shoulder', label: 'Shoulder' },
         { index: 13, name: 'elbow', label: 'Elbow' },
         { index: 15, name: 'wrist', label: 'Wrist' },
         { index: 23, name: 'hip', label: 'Hip' },
         { index: 25, name: 'knee', label: 'Knee' },
         { index: 27, name: 'ankle', label: 'Ankle' },
-        { index: 29, name: 'heel', label: 'Heel' },
         { index: 31, name: 'toes', label: 'Toes' },
         { index: -1, name: 'hand_contact', label: 'Hand Contact' },
         { index: -2, name: 'bb', label: 'Bottom Bracket' },
       ];
 
       const editableLandmarksRight = [
-        { index: 8, name: 'ear', label: 'Ear' },
         { index: 12, name: 'shoulder', label: 'Shoulder' },
         { index: 14, name: 'elbow', label: 'Elbow' },
         { index: 16, name: 'wrist', label: 'Wrist' },
         { index: 24, name: 'hip', label: 'Hip' },
         { index: 26, name: 'knee', label: 'Knee' },
         { index: 28, name: 'ankle', label: 'Ankle' },
-        { index: 30, name: 'heel', label: 'Heel' },
         { index: 32, name: 'toes', label: 'Toes' },
         { index: -1, name: 'hand_contact', label: 'Hand Contact' },
         { index: -2, name: 'bb', label: 'Bottom Bracket' },
@@ -391,6 +389,8 @@
           var img = new Image();
           img.onload = function() {
             currentImage = img;
+            imageWidth = img.width;
+            imageHeight = img.height;
             outputCanvas.width = img.width;
             outputCanvas.height = img.height;
             var ctx = outputCanvas.getContext('2d');
@@ -474,28 +474,22 @@
         detectedSideBadge.textContent = 'Sisi: ' + (detectedSide === 'left' ? 'Kiri' : 'Kanan');
         
         var idx = {
-          ear: detectedSide === 'left' ? 7 : 8,
           shoulder: detectedSide === 'left' ? 11 : 12,
           elbow: detectedSide === 'left' ? 13 : 14,
           wrist: detectedSide === 'left' ? 15 : 16,
           hip: detectedSide === 'left' ? 23 : 24,
           knee: detectedSide === 'left' ? 25 : 26,
           ankle: detectedSide === 'left' ? 27 : 28,
-          heel: detectedSide === 'left' ? 29 : 30,
           toes: detectedSide === 'left' ? 31 : 32
         };
 
-        var ear = landmarks[idx.ear];
         var shoulder = landmarks[idx.shoulder];
         var elbow = landmarks[idx.elbow];
         var wrist = landmarks[idx.wrist];
         var hip = landmarks[idx.hip];
         var knee = landmarks[idx.knee];
         var ankle = landmarks[idx.ankle];
-        var heel = landmarks[idx.heel];
         var toes = landmarks[idx.toes];
-
-        var ballOfFoot = calculateBallOfFoot(heel, toes);
 
         // Hand Contact: estimated from wrist (hoods grip position)
         var handContact = wrist ? {
@@ -519,7 +513,6 @@
           timestamp: new Date().toISOString(),
           detectedSide: detectedSide,
           landmarks: {
-            ear: ear ? { x: round(ear.x), y: round(ear.y), visibility: round(ear.visibility || 0) } : null,
             shoulder: { x: round(shoulder.x), y: round(shoulder.y), visibility: round(shoulder.visibility || 0) },
             elbow: { x: round(elbow.x), y: round(elbow.y), visibility: round(elbow.visibility || 0) },
             wrist: { x: round(wrist.x), y: round(wrist.y), visibility: round(wrist.visibility || 0) },
@@ -527,21 +520,17 @@
             hip: { x: round(hip.x), y: round(hip.y), visibility: round(hip.visibility || 0) },
             knee: { x: round(knee.x), y: round(knee.y), visibility: round(knee.visibility || 0) },
             ankle: { x: round(ankle.x), y: round(ankle.y), visibility: round(ankle.visibility || 0) },
-            heel: { x: round(heel.x), y: round(heel.y), visibility: round(heel.visibility || 0) },
             toes: { x: round(toes.x), y: round(toes.y), visibility: round(toes.visibility || 0) },
-            ball_of_foot: ballOfFoot ? { x: round(ballOfFoot.x), y: round(ballOfFoot.y), calculated: true } : null,
             bb: bb ? { x: round(bb.x), y: round(bb.y), calculated: true } : null
           },
           angles: {
-            neck: ear ? calculateAngle(ear, shoulder, hip) : null,
             shoulder: calculateAngle(elbow, shoulder, hip),
             arm: calculateAngle(shoulder, elbow, wrist),
             wrist: handContact ? calculateAngle(elbow, wrist, handContact) : null,
             hip: calculateAngle(shoulder, hip, knee),
             knee: calculateAngle(hip, knee, ankle),
-            ankle: ballOfFoot ? calculateAngle(knee, ankle, ballOfFoot) : null,
-            torso: calculateTorsoAngle(shoulder, hip),
-            foot_toe: ballOfFoot ? calculateAngle(ankle, ballOfFoot, toes) : null
+            ankle: calculateAngle(knee, ankle, toes),
+            torso: calculateTorsoAngle(shoulder, hip)
           },
           raw_landmarks: landmarks.map(function(l, i) {
             return { index: i, x: round(l.x), y: round(l.y), visibility: round(l.visibility || 0) };
@@ -559,17 +548,6 @@
       }
 
       // ========== UTILITY FUNCTIONS ==========
-      function calculateBallOfFoot(heel, toes) {
-        if (!heel || !toes) return null;
-        return {
-          x: heel.x + (toes.x - heel.x) * 0.75,
-          y: heel.y + (toes.y - heel.y) * 0.75,
-          z: (heel.z || 0) + ((toes.z || 0) - (heel.z || 0)) * 0.75,
-          visibility: Math.min(heel.visibility || 0, toes.visibility || 0),
-          calculated: true
-        };
-      }
-
       function detectSide(landmarks) {
         var leftVis = (landmarks[23].visibility || 0) + (landmarks[25].visibility || 0) + (landmarks[27].visibility || 0);
         var rightVis = (landmarks[24].visibility || 0) + (landmarks[26].visibility || 0) + (landmarks[28].visibility || 0);
@@ -577,16 +555,51 @@
       }
 
       function calculateAngle(p1, p2, p3) {
-        var radians = Math.atan2(p3.y - p2.y, p3.x - p2.x) - Math.atan2(p1.y - p2.y, p1.x - p2.x);
-        var degrees = Math.abs((radians * 180) / Math.PI);
-        if (degrees > 180) degrees = 360 - degrees;
+        // Scale normalized coordinates (0-1) to pixel coordinates for accurate angle calculation
+        var p1x = p1.x * imageWidth;
+        var p1y = p1.y * imageHeight;
+        var p2x = p2.x * imageWidth;
+        var p2y = p2.y * imageHeight;
+        var p3x = p3.x * imageWidth;
+        var p3y = p3.y * imageHeight;
+
+        // Vectors from p2 to p1 and p2 to p3
+        var v1x = p1x - p2x;
+        var v1y = p1y - p2y;
+        var v2x = p3x - p2x;
+        var v2y = p3y - p2y;
+
+        // Dot product
+        var dot = v1x * v2x + v1y * v2y;
+        // Magnitudes
+        var mag1 = Math.sqrt(v1x * v1x + v1y * v1y);
+        var mag2 = Math.sqrt(v2x * v2x + v2y * v2y);
+
+        if (mag1 === 0 || mag2 === 0) return 0;
+
+        // Cosine of angle
+        var cosAngle = dot / (mag1 * mag2);
+        // Clamp to [-1, 1] to avoid floating point errors
+        cosAngle = Math.max(-1, Math.min(1, cosAngle));
+
+        // Convert to degrees (always 0-180)
+        var degrees = Math.acos(cosAngle) * (180 / Math.PI);
         return round(degrees);
       }
 
       function calculateTorsoAngle(shoulder, hip) {
-        var dx = shoulder.x - hip.x;
-        var dy = shoulder.y - hip.y;
-        return round(Math.abs(Math.atan2(dx, dy) * (180 / Math.PI)));
+        // Torso lean angle from vertical using pixel coordinates
+        var dx = (shoulder.x - hip.x) * imageWidth;
+        var dy = (shoulder.y - hip.y) * imageHeight;
+
+        // atan2(dx, dy) gives angle from vertical (Y-axis)
+        var angle = Math.atan2(dx, dy) * (180 / Math.PI);
+
+        // Clamp to 0-90
+        angle = Math.abs(angle);
+        if (angle > 90) angle = 180 - angle;
+
+        return round(angle);
       }
 
       function round(value) {
@@ -629,10 +642,10 @@
         var heelIdx = detectedSide === 'left' ? 29 : 30;
         var toesIdx = detectedSide === 'left' ? 31 : 32;
 
-        // Connections: ear-shoulder, shoulder-elbow, elbow-wrist, shoulder-hip, hip-knee, knee-ankle, ankle-heel, heel-toes
+        // Connections: shoulder-elbow, elbow-wrist, shoulder-hip, hip-knee, knee-ankle, ankle-toes
         var connections = detectedSide === 'left' ? 
-          [[7,11],[11,13],[13,15],[11,23],[23,25],[25,27],[27,29],[29,31]] :
-          [[8,12],[12,14],[14,16],[12,24],[24,26],[26,28],[28,30],[30,32]];
+          [[11,13],[13,15],[11,23],[23,25],[25,27],[27,31]] :
+          [[12,14],[14,16],[12,24],[24,26],[26,28],[28,32]];
 
         var w = outputCanvas.width;
         var h = outputCanvas.height;
@@ -651,17 +664,6 @@
           }
         });
 
-        // Draw ball of foot line (heel to toes 75%)
-        var ballOfFoot = calculateBallOfFoot(landmarks[heelIdx], landmarks[toesIdx]);
-        if (ballOfFoot && (landmarks[heelIdx].visibility || 0) > 0.5) {
-          ctx.strokeStyle = '#f59e0b';
-          ctx.lineWidth = 4;
-          ctx.beginPath();
-          ctx.moveTo(landmarks[heelIdx].x * w, landmarks[heelIdx].y * h);
-          ctx.lineTo(ballOfFoot.x * w, ballOfFoot.y * h);
-          ctx.stroke();
-        }
-
         // Draw hand contact line (wrist to hand contact)
         var wrist = landmarks[wristIdx];
         if (wrist && (wrist.visibility || 0) > 0.5) {
@@ -678,7 +680,7 @@
         }
 
         // Draw all key landmarks
-        var keyLandmarks = detectedSide === 'left' ? [7,11,13,15,23,25,27,29,31] : [8,12,14,16,24,26,28,30,32];
+        var keyLandmarks = detectedSide === 'left' ? [11,13,15,23,25,27,31] : [12,14,16,24,26,28,32];
         keyLandmarks.forEach(function(i) {
           var p = landmarks[i];
           if (p && (p.visibility || 0) > 0.5) {
@@ -692,17 +694,6 @@
           }
         });
 
-        // Draw ball of foot point
-        if (ballOfFoot && (ballOfFoot.visibility || 0) > 0.5) {
-          ctx.fillStyle = '#f59e0b';
-          ctx.beginPath();
-          ctx.arc(ballOfFoot.x * w, ballOfFoot.y * h, 10, 0, 2 * Math.PI);
-          ctx.fill();
-          ctx.strokeStyle = '#ffffff';
-          ctx.lineWidth = 2;
-          ctx.stroke();
-        }
-
         // Draw hand contact point
         if (wrist && (wrist.visibility || 0) > 0.5) {
           ctx.fillStyle = '#8b5cf6';
@@ -712,6 +703,100 @@
           ctx.strokeStyle = '#ffffff';
           ctx.lineWidth = 2;
           ctx.stroke();
+        }
+
+        // Draw angle labels on skeleton
+        if (analysisData && analysisData.angles) {
+          var angles = analysisData.angles;
+          
+          // Scale font size based on image dimensions
+          var fontSize = Math.max(18, Math.min(28, Math.floor(w / 40)));
+          ctx.font = 'bold ' + fontSize + 'px Arial';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+
+          // Helper: draw angle label with background
+          function drawAngleLabel(x, y, text, color) {
+            var metrics = ctx.measureText(text);
+            var padding = 8;
+            var boxWidth = metrics.width + padding * 2;
+            var boxHeight = 30;
+            var radius = 6;
+
+            // Background
+            ctx.fillStyle = 'rgba(0,0,0,0.75)';
+            ctx.beginPath();
+            ctx.moveTo(x - boxWidth / 2 + radius, y - boxHeight / 2);
+            ctx.lineTo(x + boxWidth / 2 - radius, y - boxHeight / 2);
+            ctx.quadraticCurveTo(x + boxWidth / 2, y - boxHeight / 2, x + boxWidth / 2, y - boxHeight / 2 + radius);
+            ctx.lineTo(x + boxWidth / 2, y + boxHeight / 2 - radius);
+            ctx.quadraticCurveTo(x + boxWidth / 2, y + boxHeight / 2, x + boxWidth / 2 - radius, y + boxHeight / 2);
+            ctx.lineTo(x - boxWidth / 2 + radius, y + boxHeight / 2);
+            ctx.quadraticCurveTo(x - boxWidth / 2, y + boxHeight / 2, x - boxWidth / 2, y + boxHeight / 2 - radius);
+            ctx.lineTo(x - boxWidth / 2, y - boxHeight / 2 + radius);
+            ctx.quadraticCurveTo(x - boxWidth / 2, y - boxHeight / 2, x - boxWidth / 2 + radius, y - boxHeight / 2);
+            ctx.closePath();
+            ctx.fill();
+
+            // Text
+            ctx.fillStyle = color || '#ffffff';
+            ctx.fillText(text, x, y);
+          }
+
+          // Shoulder angle (near shoulder)
+          if (angles.shoulder !== null && landmarks[shoulderIdx] && (landmarks[shoulderIdx].visibility || 0) > 0.5) {
+            var sx = landmarks[shoulderIdx].x * w;
+            var sy = landmarks[shoulderIdx].y * h;
+            drawAngleLabel(sx - 60, sy, angles.shoulder.toFixed(1) + '°', '#60a5fa');
+          }
+
+          // Arm angle (near elbow)
+          if (angles.arm !== null && landmarks[elbowIdx] && (landmarks[elbowIdx].visibility || 0) > 0.5) {
+            var ex = landmarks[elbowIdx].x * w;
+            var ey = landmarks[elbowIdx].y * h;
+            drawAngleLabel(ex - 60, ey, angles.arm.toFixed(1) + '°', '#a78bfa');
+          }
+
+          // Wrist angle (near wrist)
+          if (angles.wrist !== null && landmarks[wristIdx] && (landmarks[wristIdx].visibility || 0) > 0.5) {
+            var wx = landmarks[wristIdx].x * w;
+            var wy = landmarks[wristIdx].y * h;
+            drawAngleLabel(wx - 60, wy, angles.wrist.toFixed(1) + '°', '#8b5cf6');
+          }
+
+          // Hip angle (near hip)
+          if (angles.hip !== null && landmarks[hipIdx] && (landmarks[hipIdx].visibility || 0) > 0.5) {
+            var hx = landmarks[hipIdx].x * w;
+            var hy = landmarks[hipIdx].y * h;
+            drawAngleLabel(hx + 50, hy, angles.hip.toFixed(1) + '°', '#f87171');
+          }
+
+          // Knee angle (near knee)
+          if (angles.knee !== null && landmarks[kneeIdx] && (landmarks[kneeIdx].visibility || 0) > 0.5) {
+            var kx = landmarks[kneeIdx].x * w;
+            var ky = landmarks[kneeIdx].y * h;
+            drawAngleLabel(kx + 50, ky, angles.knee.toFixed(1) + '°', '#34d399');
+          }
+
+          // Ankle angle (near ankle)
+          if (angles.ankle !== null && landmarks[ankleIdx] && (landmarks[ankleIdx].visibility || 0) > 0.5) {
+            var ax = landmarks[ankleIdx].x * w;
+            var ay = landmarks[ankleIdx].y * h;
+            drawAngleLabel(ax + 50, ay, angles.ankle.toFixed(1) + '°', '#fbbf24');
+          }
+
+          // Toes point (near toes)
+          if (landmarks[toesIdx] && (landmarks[toesIdx].visibility || 0) > 0.5) {
+            var tx = landmarks[toesIdx].x * w;
+            var ty = landmarks[toesIdx].y * h;
+            ctx.fillStyle = '#ef4444';
+            ctx.beginPath();
+            ctx.arc(tx, ty, 6, 0, 2 * Math.PI);
+            ctx.fill();
+            ctx.strokeStyle = '#ffffff';
+            ctx.lineWidth = 2;
+            ctx.stroke();
+          }
         }
 
         canvasPlaceholder.classList.add('hidden');
@@ -829,27 +914,22 @@
 
       function recalculateAngles() {
         var idx = {
-          ear: detectedSide === 'left' ? 7 : 8,
           shoulder: detectedSide === 'left' ? 11 : 12,
           elbow: detectedSide === 'left' ? 13 : 14,
           wrist: detectedSide === 'left' ? 15 : 16,
           hip: detectedSide === 'left' ? 23 : 24,
           knee: detectedSide === 'left' ? 25 : 26,
           ankle: detectedSide === 'left' ? 27 : 28,
-          heel: detectedSide === 'left' ? 29 : 30,
           toes: detectedSide === 'left' ? 31 : 32
         };
 
-        var ear = editedLandmarks[idx.ear];
         var shoulder = editedLandmarks[idx.shoulder];
         var elbow = editedLandmarks[idx.elbow];
         var wrist = editedLandmarks[idx.wrist];
         var hip = editedLandmarks[idx.hip];
         var knee = editedLandmarks[idx.knee];
         var ankle = editedLandmarks[idx.ankle];
-        var heel = editedLandmarks[idx.heel];
         var toes = editedLandmarks[idx.toes];
-        var ballOfFoot = calculateBallOfFoot(heel, toes);
 
         // Hand Contact: use edited position if available, otherwise estimate from wrist
         var handContact;
@@ -866,18 +946,15 @@
         }
 
         analysisData.angles = {
-          neck: ear ? calculateAngle(ear, shoulder, hip) : null,
           shoulder: calculateAngle(elbow, shoulder, hip),
           arm: calculateAngle(shoulder, elbow, wrist),
           wrist: handContact ? calculateAngle(elbow, wrist, handContact) : null,
           hip: calculateAngle(shoulder, hip, knee),
           knee: calculateAngle(hip, knee, ankle),
-          ankle: ballOfFoot ? calculateAngle(knee, ankle, ballOfFoot) : null,
-          torso: calculateTorsoAngle(shoulder, hip),
-          foot_toe: ballOfFoot ? calculateAngle(ankle, ballOfFoot, toes) : null
+          ankle: calculateAngle(knee, ankle, toes),
+          torso: calculateTorsoAngle(shoulder, hip)
         };
 
-        analysisData.landmarks.ear = ear ? { x: round(ear.x), y: round(ear.y), visibility: round(ear.visibility || 0) } : null;
         analysisData.landmarks.hand_contact = handContact ? { x: round(handContact.x), y: round(handContact.y), calculated: true } : null;
 
         updateAngleDisplay(analysisData.angles);
@@ -896,15 +973,13 @@
       function updateAngleDisplay(angles) {
         var html = '';
         var items = [
-          { key: 'neck', label: 'Neck', icon: '🦒', range: '20-35°' },
-          { key: 'shoulder', label: 'Shoulder', icon: '💪', range: '65-80°' },
-          { key: 'arm', label: 'Arm Flexion', icon: '🦾', range: '150-170°' },
-          { key: 'wrist', label: 'Wrist', icon: '🤚', range: '160-180°' },
-          { key: 'hip', label: 'Hip', icon: '🦴', range: '85-95°' },
-          { key: 'knee', label: 'Knee', icon: '🦵', range: '145-150°' },
-          { key: 'ankle', label: 'Ankle', icon: '🦶', range: '15-25°' },
-          { key: 'torso', label: 'Torso', icon: '🧍', range: '40-55°' },
-          { key: 'foot_toe', label: 'Foot/Toe', icon: '👟', range: '35-45°' }
+          { key: 'shoulder', label: 'Shoulder', icon: '💪', range: '65-80°', desc: 'Elbow → Shoulder → Hip' },
+          { key: 'arm', label: 'Arm Flexion', icon: '🦾', range: '150-170°', desc: 'Shoulder → Elbow → Wrist' },
+          { key: 'wrist', label: 'Wrist', icon: '🤚', range: '160-180°', desc: 'Elbow → Wrist → Hand' },
+          { key: 'hip', label: 'Hip', icon: '🦴', range: '85-95°', desc: 'Shoulder → Hip → Knee' },
+          { key: 'knee', label: 'Knee', icon: '🦵', range: '145-150°', desc: 'Hip → Knee → Ankle' },
+          { key: 'ankle', label: 'Ankle', icon: '🦶', range: '95-125°', desc: 'Knee → Ankle → Toes' },
+          { key: 'torso', label: 'Torso Lean', icon: '🧍', range: '40-55°', desc: 'Shoulder-Hip vs Vertical' }
         ];
 
         items.forEach(function(item) {
@@ -913,15 +988,13 @@
           var statusText = '-';
           
           if (angle !== null) {
-            if (item.key === 'neck' && angle >= 20 && angle <= 35) { statusClass = 'angle-optimal'; statusText = 'Optimal'; }
-            else if (item.key === 'shoulder' && angle >= 65 && angle <= 80) { statusClass = 'angle-optimal'; statusText = 'Optimal'; }
+            if (item.key === 'shoulder' && angle >= 65 && angle <= 80) { statusClass = 'angle-optimal'; statusText = 'Optimal'; }
             else if (item.key === 'arm' && angle >= 150 && angle <= 170) { statusClass = 'angle-optimal'; statusText = 'Optimal'; }
             else if (item.key === 'wrist' && angle >= 160 && angle <= 180) { statusClass = 'angle-optimal'; statusText = 'Optimal'; }
             else if (item.key === 'hip' && angle >= 85 && angle <= 95) { statusClass = 'angle-optimal'; statusText = 'Optimal'; }
             else if (item.key === 'knee' && angle >= 145 && angle <= 150) { statusClass = 'angle-optimal'; statusText = 'Optimal'; }
-            else if (item.key === 'ankle' && angle >= 15 && angle <= 25) { statusClass = 'angle-optimal'; statusText = 'Optimal'; }
+            else if (item.key === 'ankle' && angle >= 95 && angle <= 125) { statusClass = 'angle-optimal'; statusText = 'Optimal'; }
             else if (item.key === 'torso' && angle >= 40 && angle <= 55) { statusClass = 'angle-optimal'; statusText = 'Optimal'; }
-            else if (item.key === 'foot_toe' && angle >= 35 && angle <= 45) { statusClass = 'angle-optimal'; statusText = 'Optimal'; }
             else { statusClass = 'angle-needs-work'; statusText = 'Check'; }
           }
 
@@ -930,6 +1003,7 @@
             '<div class="flex items-center gap-3">' +
             '<span class="text-2xl">' + item.icon + '</span>' +
             '<div><p class="font-semibold text-gray-800">' + item.label + '</p>' +
+            '<p class="text-xs text-gray-500">' + item.desc + '</p>' +
             '<p class="text-sm text-gray-600">Range: ' + item.range + '</p></div></div>' +
             '<div class="text-right"><p class="text-3xl font-bold text-gray-800">' + (angle !== null ? angle + '°' : '-') + '</p>' +
             '<p class="text-sm font-medium">' + statusText + '</p></div></div></div>';
