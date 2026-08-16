@@ -35,7 +35,7 @@ export default function BikeSetup({ data, onChange }) {
         {data.category && (
           <div className="mt-4 p-4 bg-gray-50 rounded-lg">
             <h4 className="font-semibold text-gray-700 mb-2">Karakteristik {BIKE_CATEGORIES[data.category].name}</h4>
-            <div className="grid grid-cols-2 md:grid-cols-4 gap-4 text-sm">
+              <div className="grid grid-cols-2 md:grid-cols-4 gap-4 text-sm">
               <div>
                 <span className="text-gray-600">Saddle Height:</span>
                 <span className="ml-2 font-semibold">{BIKE_CATEGORIES[data.category].saddleHeightFactor * 100}% inseam</span>
@@ -50,7 +50,7 @@ export default function BikeSetup({ data, onChange }) {
               </div>
               <div>
                 <span className="text-gray-600">Hip Angle:</span>
-                <span className="ml-2 font-semibold">{BIKE_CATEGORIES[data.category].hipAngle.min}-{BIKE_CATEGORIES[data.category].hipAngle.max}°</span>
+                <span className="ml-2 font-semibold">{BIKE_CATEGORIES[data.category].angles.hip.min}-{BIKE_CATEGORIES[data.category].angles.hip.max}°</span>
               </div>
             </div>
           </div>
@@ -74,8 +74,7 @@ export default function BikeSetup({ data, onChange }) {
               <span className="text-3xl block mb-2">{purpose.icon}</span>
               <span className="font-semibold text-gray-800">{purpose.name}</span>
               <div className="mt-2 text-xs text-gray-500">
-                <div>Knee Angle: {purpose.kneeAngle.min}-{purpose.kneeAngle.max}°</div>
-                <div>Hip Angle: {purpose.hipAngle.min}-{purpose.hipAngle.max}°</div>
+                <div>Sudut disesuaikan untuk posisi lebih {purpose.name === 'Performa' ? 'agresif' : purpose.name === 'Kenyamanan' ? 'tegak' : 'aman'}</div>
               </div>
             </button>
           ))}

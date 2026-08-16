@@ -7,8 +7,15 @@ export const BIKE_CATEGORIES = {
     saddleHeightFactor: 1.02,
     setbackRatio: 0.09,
     handlebarDrop: { min: 8, max: 12 },
-    hipAngle: { min: 85, max: 90 },
     position: 'Aggressive',
+    angles: {
+      shoulder: { min: 60, max: 75 },
+      arm: { min: 150, max: 170 },
+      hip: { min: 85, max: 90 },
+      knee: { min: 145, max: 150 },
+      ankle: { min: 95, max: 125 },
+      torso: { min: 40, max: 55 },
+    },
   },
   gravel: {
     name: 'Gravel',
@@ -16,8 +23,15 @@ export const BIKE_CATEGORIES = {
     saddleHeightFactor: 1.00,
     setbackRatio: 0.11,
     handlebarDrop: { min: 4, max: 8 },
-    hipAngle: { min: 90, max: 95 },
     position: 'Semi-Upright',
+    angles: {
+      shoulder: { min: 65, max: 80 },
+      arm: { min: 150, max: 170 },
+      hip: { min: 90, max: 95 },
+      knee: { min: 145, max: 150 },
+      ankle: { min: 95, max: 125 },
+      torso: { min: 45, max: 60 },
+    },
   },
   mtb: {
     name: 'MTB',
@@ -25,8 +39,15 @@ export const BIKE_CATEGORIES = {
     saddleHeightFactor: 0.98,
     setbackRatio: 0.07,
     handlebarDrop: { min: 0, max: 4 },
-    hipAngle: { min: 95, max: 100 },
     position: 'Upright',
+    angles: {
+      shoulder: { min: 70, max: 85 },
+      arm: { min: 145, max: 165 },
+      hip: { min: 95, max: 100 },
+      knee: { min: 142, max: 148 },
+      ankle: { min: 95, max: 125 },
+      torso: { min: 50, max: 65 },
+    },
   },
   triathlon: {
     name: 'Triathlon',
@@ -34,8 +55,15 @@ export const BIKE_CATEGORIES = {
     saddleHeightFactor: 1.03,
     setbackRatio: 0.13,
     handlebarDrop: { min: 12, max: 18 },
-    hipAngle: { min: 80, max: 85 },
     position: 'Super Aero',
+    angles: {
+      shoulder: { min: 55, max: 70 },
+      arm: { min: 155, max: 175 },
+      hip: { min: 80, max: 85 },
+      knee: { min: 148, max: 155 },
+      ankle: { min: 95, max: 125 },
+      torso: { min: 35, max: 50 },
+    },
   },
 };
 
@@ -44,25 +72,34 @@ export const PURPOSE_TYPES = {
     name: 'Performa',
     icon: '⚡',
     saddleHeightAdjust: 1.02,
-    kneeAngle: { min: 145, max: 150 },
-    hipAngle: { min: 85, max: 90 },
-    shoulderAngle: { min: 60, max: 70 },
+    angleAdjust: {
+      shoulder: -5,
+      hip: -3,
+      knee: 3,
+      torso: -5,
+    },
   },
   comfort: {
     name: 'Kenyamanan',
     icon: '🛋️',
     saddleHeightAdjust: 0.98,
-    kneeAngle: { min: 140, max: 145 },
-    hipAngle: { min: 90, max: 95 },
-    shoulderAngle: { min: 75, max: 85 },
+    angleAdjust: {
+      shoulder: 5,
+      hip: 5,
+      knee: -3,
+      torso: 5,
+    },
   },
   injury: {
     name: 'Cedera (Recovery)',
     icon: '🩹',
     saddleHeightAdjust: 1.00,
-    kneeAngle: { min: 142, max: 148 },
-    hipAngle: { min: 88, max: 93 },
-    shoulderAngle: { min: 80, max: 90 },
+    angleAdjust: {
+      shoulder: 5,
+      hip: 3,
+      knee: 0,
+      torso: 3,
+    },
   },
 };
 
@@ -95,7 +132,7 @@ export const DURATION_TYPES = {
 export const ANGLE_RANGES = {
   knee: { optimal: { min: 145, max: 150 }, acceptable: { min: 140, max: 155 } },
   hip: { optimal: { min: 85, max: 95 }, acceptable: { min: 80, max: 100 } },
-  ankle: { optimal: { min: 15, max: 25 }, acceptable: { min: 10, max: 30 } },
+  ankle: { optimal: { min: 95, max: 125 }, acceptable: { min: 85, max: 135 } },
   shoulder: { optimal: { min: 65, max: 80 }, acceptable: { min: 60, max: 90 } },
 };
 
