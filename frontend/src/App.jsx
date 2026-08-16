@@ -26,8 +26,8 @@ function AppContent() {
     { id: 1, name: 'Profil', icon: '👤', component: 'profile' },
     { id: 2, name: 'Sepeda', icon: '🚴', component: 'bike' },
     { id: 3, name: 'Keluhan', icon: '🩺', component: 'pain' },
-    { id: 4, name: 'Upload', icon: '📹', component: 'upload' },
-    { id: 5, name: 'Analisis', icon: '🔬', component: 'analysis' },
+    { id: 4, name: 'Upload', icon: '📹', component: 'upload', optional: true },
+    { id: 5, name: 'Analisis', icon: '🔬', component: 'analysis', optional: true },
     { id: 6, name: 'Hasil', icon: '📊', component: 'result' },
   ];
 
@@ -40,12 +40,16 @@ function AppContent() {
       case 3:
         return true; // Pain is optional
       case 4:
-        return mediaData.file;
+        return true; // Upload is optional - can skip to results
       case 5:
-        return analysisResults;
+        return true; // Analysis is optional
       default:
         return true;
     }
+  };
+
+  const skipToResults = () => {
+    goToStep(6);
   };
 
   return (
@@ -129,11 +133,28 @@ function AppContent() {
         {currentStep === 3 && (
           <div className="space-y-6">
             <PainComplaint data={riderData} onChange={updateRiderData} />
-            <NavigationButtons
-              onPrev={prevStep}
-              onNext={nextStep}
-              canProceed={canProceed()}
-            />
+            <div className="flex justify-between items-center">
+              <button
+                onClick={prevStep}
+                className="px-6 py-3 rounded-lg font-medium transition bg-gray-200 text-gray-700 hover:bg-gray-300"
+              >
+                ← Sebelumnya
+              </button>
+              <div className="flex gap-3">
+                <button
+                  onClick={skipToResults}
+                  className="px-6 py-3 rounded-lg font-medium transition bg-green-600 text-white hover:bg-green-700"
+                >
+                  🎯 Lihat Rekomendasi (Tanpa Foto)
+                </button>
+                <button
+                  onClick={nextStep}
+                  className="px-6 py-3 rounded-lg font-medium transition bg-blue-600 text-white hover:bg-blue-700"
+                >
+                  📹 Upload Foto →
+                </button>
+              </div>
+            </div>
           </div>
         )}
 
@@ -141,11 +162,34 @@ function AppContent() {
         {currentStep === 4 && (
           <div className="space-y-6">
             <MediaUpload data={mediaData} onChange={updateMediaData} />
-            <NavigationButtons
-              onPrev={prevStep}
-              onNext={nextStep}
-              canProceed={canProceed()}
-            />
+            <div className="flex justify-between items-center">
+              <button
+                onClick={prevStep}
+                className="px-6 py-3 rounded-lg font-medium transition bg-gray-200 text-gray-700 hover:bg-gray-300"
+              >
+                ← Sebelumnya
+              </button>
+              <div className="flex gap-3">
+                <button
+                  onClick={skipToResults}
+                  className="px-6 py-3 rounded-lg font-medium transition bg-green-600 text-white hover:bg-green-700"
+                >
+                  🎯 Skip ke Hasil
+                </button>
+                {mediaData.file ? (
+                  <button
+                    onClick={nextStep}
+                    className="px-6 py-3 rounded-lg font-medium transition bg-blue-600 text-white hover:bg-blue-700"
+                  >
+                    🔬 Analisis →
+                  </button>
+                ) : (
+                  <span className="px-6 py-3 rounded-lg font-medium bg-gray-100 text-gray-400">
+                    Upload foto terlebih dahulu
+                  </span>
+                )}
+              </div>
+            </div>
           </div>
         )}
 

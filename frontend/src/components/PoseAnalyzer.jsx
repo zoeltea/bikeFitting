@@ -81,6 +81,14 @@ export default function PoseAnalyzer({ mediaData, riderData, onAnalysisComplete 
   const [hasChanges, setHasChanges] = useState(false);
   const [angleRanges, setAngleRanges] = useState(DEFAULT_RANGES);
 
+  // Video-specific state
+  const [videoFrames, setVideoFrames] = useState([]);
+  const [selectedFrameIndex, setSelectedFrameIndex] = useState(0);
+  const [isVideoMode, setIsVideoMode] = useState(false);
+  const [videoFrameAnalysis, setVideoFrameAnalysis] = useState([]);
+  const [videoAnalysisProgress, setVideoAnalysisProgress] = useState({ current: 0, total: 0 });
+  const [videoStatus, setVideoStatus] = useState('');
+
   const poseLandmarkerRef = useRef(null);
   const canvasRef = useRef(null);
   const containerRef = useRef(null);
@@ -96,7 +104,12 @@ export default function PoseAnalyzer({ mediaData, riderData, onAnalysisComplete 
     setAngleRanges(getAngleRanges(riderData.category, riderData.purpose));
   }, [riderData.category, riderData.purpose]);
 
-  const initMediaPipe = async (modelComplexity = 'full', detectionConfidence = 0.5) => {
+  const initMediaPipe = async (modelComplexity = 'full', detectionConfidence = 0.5, runningMode = 'IMAGE') => {
+    // Re-initialize if mode changed
+    if (poseLandmarkerRef.current && poseLandmarkerRef.current.runningMode !== runningMode) {
+      poseLandmarkerRef.current.close();
+      poseLandmarkerRef.current = null;
+    }
     if (poseLandmarkerRef.current) return poseLandmarkerRef.current;
     const { FilesetResolver, PoseLandmarker } = await import('@mediapipe/tasks-vision');
     const vision = await FilesetResolver.forVisionTasks(
@@ -109,7 +122,7 @@ export default function PoseAnalyzer({ mediaData, riderData, onAnalysisComplete 
     };
     poseLandmarkerRef.current = await PoseLandmarker.createFromOptions(vision, {
       baseOptions: { modelAssetPath: modelUrls[modelComplexity], delegate: 'GPU' },
-      runningMode: 'IMAGE',
+      runningMode,
       numPoses: 1,
       minPoseDetectionConfidence: detectionConfidence,
       minPosePresenceConfidence: 0.5,
@@ -122,6 +135,99 @@ export default function PoseAnalyzer({ mediaData, riderData, onAnalysisComplete 
     const leftVis = (landmarks[23]?.visibility || 0) + (landmarks[25]?.visibility || 0) + (landmarks[27]?.visibility || 0);
     const rightVis = (landmarks[24]?.visibility || 0) + (landmarks[26]?.visibility || 0) + (landmarks[28]?.visibility || 0);
     return leftVis >= rightVis ? 'left' : 'right';
+  };
+
+  // Calculate confidence score from pose landmarks (higher = better detection)
+  const calculatePoseConfidence = (landmarks) => {
+    if (!landmarks || landmarks.length < 33) return 0;
+    const keyIndices = [11, 12, 13, 14, 15, 16, 23, 24, 25, 26, 27, 28];
+    let totalVisibility = 0;
+    let count = 0;
+    keyIndices.forEach((i) => {
+      if (landmarks[i]) {
+        totalVisibility += landmarks[i].visibility || 0;
+        count++;
+      }
+    });
+    return count > 0 ? totalVisibility / count : 0;
+  };
+
+  // Extract frames from video at regular intervals
+  const extractVideoFrames = async (videoUrl, numFrames = 8) => {
+    return new Promise((resolve, reject) => {
+      const video = document.createElement('video');
+      video.crossOrigin = 'anonymous';
+      video.muted = true;
+      video.preload = 'auto';
+
+      video.onloadedmetadata = async () => {
+        const duration = video.duration;
+        const width = video.videoWidth;
+        const height = video.videoHeight;
+        const interval = duration / (numFrames + 1);
+        const frames = [];
+        const tempCanvas = document.createElement('canvas');
+        tempCanvas.width = width;
+        tempCanvas.height = height;
+        const ctx = tempCanvas.getContext('2d');
+
+        for (let i = 1; i <= numFrames; i++) {
+          const time = interval * i;
+          video.currentTime = time;
+          await new Promise((res) => {
+            video.onseeked = res;
+          });
+          ctx.drawImage(video, 0, 0, width, height);
+          const imageData = tempCanvas.toDataURL('image/jpeg', 0.85);
+          frames.push({
+            index: i - 1,
+            time: Math.round(time * 1000) / 1000,
+            imageData,
+            width,
+            height,
+          });
+        }
+
+        video.src = '';
+        resolve({ frames, duration, width, height });
+      };
+
+      video.onerror = () => reject(new Error('Gagal memuat video.'));
+      video.src = videoUrl;
+    });
+  };
+
+  // Analyze a single video frame using MediaPipe IMAGE mode (more reliable for frame-by-frame)
+  const analyzeVideoFrame = async (frameData) => {
+    const img = new Image();
+    await new Promise((resolve, reject) => {
+      img.onload = resolve;
+      img.onerror = () => reject(new Error('Gagal memuat frame.'));
+      img.src = frameData.imageData;
+    });
+
+    const mpResults = poseLandmarkerRef.current.detect(img);
+    const confidence = mpResults.landmarks && mpResults.landmarks.length > 0
+      ? calculatePoseConfidence(mpResults.landmarks[0])
+      : 0;
+
+    return {
+      frameIndex: frameData.index,
+      time: frameData.time,
+      confidence,
+      hasPose: mpResults.landmarks && mpResults.landmarks.length > 0,
+      rawLandmarks: mpResults.landmarks?.[0] || null,
+      imageUrl: frameData.imageData,
+      imgWidth: img.naturalWidth,
+      imgHeight: img.naturalHeight,
+    };
+  };
+
+  // Find best frame from analysis results
+  const findBestFrame = (analysisResults) => {
+    const valid = analysisResults.filter((r) => r.hasPose && r.confidence > 0.3);
+    if (valid.length === 0) return null;
+    return valid.reduce((best, curr) => (curr.confidence > best.confidence ? curr : best), valid[0]);
   };
 
   const calculateAngle = (p1, p2, p3) => {
@@ -155,7 +261,6 @@ export default function PoseAnalyzer({ mediaData, riderData, onAnalysisComplete 
     const sK = scalePoint(lm.knee);
     const sA = scalePoint(lm.ankle);
     const sT = scalePoint(lm.toes);
-    const sHC = scalePoint(hc);
     return {
       shoulder: calculateAngle(sE, sS, sH),
       arm: calculateAngle(sS, sE, sW),
@@ -409,61 +514,189 @@ export default function PoseAnalyzer({ mediaData, riderData, onAnalysisComplete 
     setEditMode(false);
     listenersAttachedRef.current = false;
 
+    const isVideo = mediaData.type === 'video';
+    setIsVideoMode(isVideo);
+
     try {
-      setProgress(10);
-      await initMediaPipe();
-      setProgress(30);
+      setProgress(5);
+      setVideoStatus('Memuat model MediaPipe...');
+      await initMediaPipe('full', 0.5, 'IMAGE');
+      setProgress(15);
 
-      const img = new Image();
-      const objectUrl = URL.createObjectURL(mediaData.file);
-      await new Promise((resolve, reject) => {
-        img.onload = resolve;
-        img.onerror = () => reject(new Error('Gagal memuat gambar.'));
-        img.src = objectUrl;
-      });
-      imageRef.current = img;
-      imgSizeRef.current = { width: img.naturalWidth, height: img.naturalHeight };
-      setProgress(50);
+      if (isVideo) {
+        // === VIDEO ANALYSIS ===
+        setVideoStatus('Mengekstrak frame dari video...');
+        const objectUrl = URL.createObjectURL(mediaData.file);
+        const { frames } = await extractVideoFrames(objectUrl, 10);
+        URL.revokeObjectURL(objectUrl);
 
-      const mpResults = poseLandmarkerRef.current.detect(img);
-      URL.revokeObjectURL(objectUrl);
-      setProgress(70);
+        setVideoFrames(frames);
+        setProgress(30);
+        setVideoAnalysisProgress({ current: 0, total: frames.length });
+        setVideoStatus(`Menganalisis ${frames.length} frame...`);
 
-      if (!mpResults.landmarks || mpResults.landmarks.length === 0) {
-        throw new Error('Tidak terdeteksi pose. Pastikan gambar menampilkan seluruh tubuh dari samping.');
-      }
-
-      const { landmarks, side } = processPoseData(mpResults.landmarks[0]);
-      originalLandmarksRef.current = JSON.parse(JSON.stringify(landmarks));
-      editedLandmarksRef.current = JSON.parse(JSON.stringify(landmarks));
-      setProgress(100);
-
-      const angles = calculateAngles(landmarks);
-      const comparisons = {};
-      Object.entries(angleRanges).forEach(([key, range]) => {
-        if (angles[key] != null) {
-          comparisons[key] = compareAngleWithTarget(angles[key], range.optimal);
+        // Analyze each frame
+        const analysisResults = [];
+        for (let i = 0; i < frames.length; i++) {
+          setVideoAnalysisProgress({ current: i + 1, total: frames.length });
+          setVideoStatus(`Menganalisis frame ${i + 1}/${frames.length} (${Math.round(frames[i].time * 1000)}ms)...`);
+          const result = await analyzeVideoFrame(frames[i]);
+          analysisResults.push(result);
+          setProgress(30 + Math.round(((i + 1) / frames.length) * 50));
         }
-      });
 
-      const analysisResults = {
-        angles,
-        landmarks,
-        detectedSide: side,
-        comparisons,
-        recommendations: generateAngleRecommendations(angles, riderData),
-        timestamp: new Date().toISOString(),
-        originalImageUrl: URL.createObjectURL(mediaData.file),
-        analyzedImageUrl: canvasRef.current ? canvasRef.current.toDataURL('image/jpeg', 0.9) : null,
-      };
+        setVideoFrameAnalysis(analysisResults);
+        setVideoStatus('Mencari frame terbaik...');
 
-      setResults(analysisResults);
-      onAnalysisComplete(analysisResults);
+        // Find best frame
+        const bestFrame = findBestFrame(analysisResults);
+        if (!bestFrame) {
+          throw new Error('Tidak terdeteksi pose di semua frame. Pastikan pengendara terlihat jelas dari samping dalam video.');
+        }
+
+        // Select best frame
+        const bestIndex = analysisResults.findIndex((r) => r.frameIndex === bestFrame.frameIndex);
+        setSelectedFrameIndex(bestIndex);
+
+        setProgress(85);
+        setVideoStatus(`Frame terbaik: #${bestFrame.frameIndex + 1} (confidence: ${(bestFrame.confidence * 100).toFixed(0)}%)`);
+
+        // Process best frame
+        await processSelectedFrame(bestFrame, frames[bestIndex].imageData, frames[bestIndex].width, frames[bestIndex].height);
+
+      } else {
+        // === IMAGE ANALYSIS (existing logic) ===
+        setProgress(20);
+        setVideoStatus('Menganalisis gambar...');
+
+        const img = new Image();
+        const objectUrl = URL.createObjectURL(mediaData.file);
+        await new Promise((resolve, reject) => {
+          img.onload = resolve;
+          img.onerror = () => reject(new Error('Gagal memuat gambar.'));
+          img.src = objectUrl;
+        });
+        imageRef.current = img;
+        imgSizeRef.current = { width: img.naturalWidth, height: img.naturalHeight };
+        setProgress(50);
+
+        const mpResults = poseLandmarkerRef.current.detect(img);
+        URL.revokeObjectURL(objectUrl);
+        setProgress(70);
+
+        if (!mpResults.landmarks || mpResults.landmarks.length === 0) {
+          throw new Error('Tidak terdeteksi pose. Pastikan gambar menampilkan seluruh tubuh dari samping.');
+        }
+
+        const { landmarks, side } = processPoseData(mpResults.landmarks[0]);
+        originalLandmarksRef.current = JSON.parse(JSON.stringify(landmarks));
+        editedLandmarksRef.current = JSON.parse(JSON.stringify(landmarks));
+        setProgress(100);
+
+        const angles = calculateAngles(landmarks);
+        const comparisons = {};
+        Object.entries(angleRanges).forEach(([key, range]) => {
+          if (angles[key] != null) {
+            comparisons[key] = compareAngleWithTarget(angles[key], range.optimal);
+          }
+        });
+
+        const analysisResults = {
+          angles,
+          landmarks,
+          detectedSide: side,
+          comparisons,
+          recommendations: generateAngleRecommendations(angles, riderData),
+          timestamp: new Date().toISOString(),
+          originalImageUrl: URL.createObjectURL(mediaData.file),
+          analyzedImageUrl: canvasRef.current ? canvasRef.current.toDataURL('image/jpeg', 0.9) : null,
+        };
+
+        setResults(analysisResults);
+        onAnalysisComplete(analysisResults);
+      }
     } catch (err) {
       console.error('Analysis error:', err);
       setError(err.message || 'Gagal menganalisis pose.');
     } finally {
       setIsAnalyzing(false);
+      setVideoStatus('');
+    }
+  };
+
+  // Process a selected video frame (same as image analysis but from extracted frame)
+  const processSelectedFrame = async (frameResult, imageUrl, imgWidth, imgHeight) => {
+    if (!frameResult || !frameResult.rawLandmarks) {
+      throw new Error('Frame tidak memiliki data pose.');
+    }
+
+    const img = new Image();
+    await new Promise((resolve, reject) => {
+      img.onload = resolve;
+      img.onerror = () => reject(new Error('Gagal memuat frame.'));
+      img.src = imageUrl;
+    });
+    imageRef.current = img;
+    imgSizeRef.current = { width: imgWidth, height: imgHeight };
+
+    const { landmarks, side } = processPoseData(frameResult.rawLandmarks);
+    originalLandmarksRef.current = JSON.parse(JSON.stringify(landmarks));
+    editedLandmarksRef.current = JSON.parse(JSON.stringify(landmarks));
+    setProgress(100);
+
+    const angles = calculateAngles(landmarks);
+    const comparisons = {};
+    Object.entries(angleRanges).forEach(([key, range]) => {
+      if (angles[key] != null) {
+        comparisons[key] = compareAngleWithTarget(angles[key], range.optimal);
+      }
+    });
+
+    const analysisResults = {
+      angles,
+      landmarks,
+      detectedSide: side,
+      comparisons,
+      recommendations: generateAngleRecommendations(angles, riderData),
+      timestamp: new Date().toISOString(),
+      originalImageUrl: imageUrl,
+      analyzedImageUrl: null, // will be set after drawCanvas
+      videoFrameIndex: frameResult.frameIndex,
+      videoFrameTime: frameResult.time,
+      videoFrameConfidence: frameResult.confidence,
+    };
+
+    setResults(analysisResults);
+
+    // Draw canvas after render
+    setTimeout(() => {
+      drawCanvas();
+      const analyzedUrl = canvasRef.current ? canvasRef.current.toDataURL('image/jpeg', 0.9) : null;
+      if (analyzedUrl) {
+        const updated = { ...analysisResults, analyzedImageUrl: analyzedUrl };
+        setResults(updated);
+        onAnalysisComplete(updated);
+      } else {
+        onAnalysisComplete(analysisResults);
+      }
+    }, 100);
+  };
+
+  // Switch to a different video frame
+  const switchToFrame = async (index) => {
+    if (!videoFrames[index] || !videoFrameAnalysis[index]) return;
+    setSelectedFrameIndex(index);
+    const frameAnalysis = videoFrameAnalysis[index];
+
+    if (frameAnalysis.hasPose) {
+      await processSelectedFrame(
+        frameAnalysis,
+        videoFrames[index].imageData,
+        videoFrames[index].width,
+        videoFrames[index].height
+      );
+    } else {
+      setError(`Frame #${index + 1} tidak terdeteksi pose. Pilih frame lain.`);
     }
   };
 
@@ -580,6 +813,11 @@ export default function PoseAnalyzer({ mediaData, riderData, onAnalysisComplete 
           <p className="text-gray-600 mb-4">
             Klik tombol di bawah untuk menganalisis pose dari {mediaData?.type === 'video' ? 'video' : 'gambar'}
           </p>
+          {mediaData?.type === 'video' && (
+            <p className="text-sm text-blue-600 mb-4">
+              📹 Video akan dianalisis frame-by-frame. Sistem akan memilih frame terbaik secara otomatis.
+            </p>
+          )}
           <button onClick={analyzePose} className="px-8 py-3 bg-blue-600 hover:bg-blue-700 text-white rounded-lg font-semibold transition">
             Mulai Analisis
           </button>
@@ -590,13 +828,50 @@ export default function PoseAnalyzer({ mediaData, riderData, onAnalysisComplete 
         <div className="py-8">
           <div className="text-center mb-4">
             <div className="animate-spin w-12 h-12 border-4 border-blue-500 border-t-transparent rounded-full mx-auto mb-4"></div>
-            <p className="text-gray-700 font-medium">Menganalisis pose...</p>
-            <p className="text-sm text-gray-500">Mendeteksi landmark tubuh dan menghitung sudut</p>
+            <p className="text-gray-700 font-medium">
+              {isVideoMode ? 'Menganalisis Video...' : 'Menganalisis Pose...'}
+            </p>
+            {videoStatus && (
+              <p className="text-sm text-blue-600 mt-1">{videoStatus}</p>
+            )}
           </div>
           <div className="w-full bg-gray-200 rounded-full h-3">
             <div className="bg-blue-600 h-3 rounded-full transition-all duration-300" style={{ width: `${progress}%` }}></div>
           </div>
-          <p className="text-center text-sm text-gray-500 mt-2">{progress}%</p>
+          <div className="flex justify-between items-center mt-2">
+            <p className="text-sm text-gray-500">{progress}%</p>
+            {isVideoMode && videoFrameAnalysis.length > 0 && (
+              <p className="text-xs text-gray-400">
+                {videoFrameAnalysis.filter((r) => r.hasPose).length}/{videoFrameAnalysis.length} frame terdeteksi
+              </p>
+            )}
+          </div>
+
+          {/* Video frame analysis progress */}
+          {isVideoMode && videoAnalysisProgress.total > 0 && (
+            <div className="mt-4 p-3 bg-blue-50 rounded-lg">
+              <div className="flex items-center justify-between text-sm">
+                <span className="text-blue-700">Frame Progress:</span>
+                <span className="text-blue-800 font-semibold">
+                  {videoAnalysisProgress.current}/{videoAnalysisProgress.total}
+                </span>
+              </div>
+              <div className="mt-2 flex gap-1">
+                {Array.from({ length: videoAnalysisProgress.total }, (_, i) => (
+                  <div
+                    key={i}
+                    className={`h-2 flex-1 rounded-full transition-colors duration-200 ${
+                      i < videoAnalysisProgress.current
+                        ? 'bg-blue-500'
+                        : i === videoAnalysisProgress.current
+                        ? 'bg-blue-300 animate-pulse'
+                        : 'bg-gray-200'
+                    }`}
+                  />
+                ))}
+              </div>
+            </div>
+          )}
         </div>
       )}
 
@@ -609,6 +884,30 @@ export default function PoseAnalyzer({ mediaData, riderData, onAnalysisComplete 
 
       {results && (
         <div className="space-y-6">
+          {/* Info Box - Explain Edit Mode */}
+          <div className="p-4 bg-blue-50 border border-blue-200 rounded-xl">
+            <div className="flex items-start gap-3">
+              <span className="text-2xl flex-shrink-0">ℹ️</span>
+              <div>
+                <h4 className="font-semibold text-blue-800 mb-1">
+                  Deteksi AI belum sempurna — Anda bisa perbaiki!
+                </h4>
+                <p className="text-sm text-blue-700 mb-2">
+                  Pose detection kami tidak akurat 100%. Jika titik-titik landmark terlihat meleset:
+                </p>
+                <ol className="text-xs text-blue-700 space-y-1 pl-4">
+                  <li>1️⥬ Klik tombol <strong>"✏️ Edit Mode"</strong> di bawah</li>
+                  <li>2️⃣ Geser titik-titik yang meleset ke posisi yang benar</li>
+                  <li>3️⃣ Klik <strong>"✓ Apply"</strong> untuk menyimpan perbaikan</li>
+                  <li>4️⃣ Hasil analisis akan diupdate otomatis</li>
+                </ol>
+                <p className="text-xs text-blue-600 mt-2 italic">
+                  Tip: Fokus pada titik bahu, lutut, dan tumit — inilah yang paling memengaruhi perhitungan sudut.
+                </p>
+              </div>
+            </div>
+          </div>
+
           {/* Top controls bar */}
           <div className="flex items-center gap-3 flex-wrap">
             <span className="px-3 py-1 bg-blue-100 text-blue-700 rounded-full text-sm font-medium">
@@ -624,6 +923,11 @@ export default function PoseAnalyzer({ mediaData, riderData, onAnalysisComplete 
                 {PURPOSE_TYPES[riderData.purpose]?.icon} {PURPOSE_TYPES[riderData.purpose]?.name}
               </span>
             )}
+            {results.videoFrameConfidence != null && (
+              <span className="px-3 py-1 bg-green-100 text-green-700 rounded-full text-sm font-medium">
+                🎯 Frame #{(results.videoFrameIndex || 0) + 1} ({(results.videoFrameConfidence * 100).toFixed(0)}% confidence)
+              </span>
+            )}
 
             <button
               onClick={toggleEditMode}
@@ -632,8 +936,9 @@ export default function PoseAnalyzer({ mediaData, riderData, onAnalysisComplete 
                   ? 'bg-green-600 hover:bg-green-700 text-white'
                   : 'bg-gray-200 hover:bg-gray-300 text-gray-700'
               }`}
+              title="Aktifkan untuk menggeser titik landmark ke posisi yang benar"
             >
-              {editMode ? '✏️ Edit Mode ON' : '✏️ Edit Mode'}
+              {editMode ? '✏️ Edit Mode ON (Geser titik)' : '✏️ Edit Mode (Perbaiki Akurasi)'}
             </button>
 
             {hasChanges && (
@@ -648,9 +953,94 @@ export default function PoseAnalyzer({ mediaData, riderData, onAnalysisComplete 
             )}
           </div>
 
+          {/* Frame Selection for Video */}
+          {isVideoMode && videoFrames.length > 0 && (
+            <div className="bg-gray-50 rounded-xl p-4">
+              <div className="flex items-center justify-between mb-3">
+                <h3 className="font-semibold text-gray-700 flex items-center gap-2">
+                  🎬 Pilih Frame
+                  <span className="text-sm font-normal text-gray-500">
+                    ({videoFrameAnalysis.filter((r) => r.hasPose).length} dari {videoFrames.length} frame terdeteksi)
+                  </span>
+                </h3>
+                <span className="text-sm text-gray-500">
+                  Klik frame untuk menganalisis frame tersebut
+                </span>
+              </div>
+              <div className="flex gap-2 overflow-x-auto pb-2">
+                {videoFrames.map((frame, idx) => {
+                  const analysis = videoFrameAnalysis[idx];
+                  const hasPose = analysis?.hasPose;
+                  const confidence = analysis?.confidence || 0;
+                  const isSelected = idx === selectedFrameIndex;
+                  const isBest = results.videoFrameIndex === idx;
+
+                  return (
+                    <button
+                      key={idx}
+                      onClick={() => hasPose && switchToFrame(idx)}
+                      disabled={!hasPose}
+                      className={`relative flex-shrink-0 rounded-lg overflow-hidden border-2 transition-all ${
+                        isSelected
+                          ? 'border-blue-500 ring-2 ring-blue-200 scale-105'
+                          : hasPose
+                          ? 'border-gray-200 hover:border-blue-300 cursor-pointer'
+                          : 'border-gray-200 opacity-50 cursor-not-allowed'
+                      }`}
+                    >
+                      <img
+                        src={frame.imageData}
+                        alt={`Frame ${idx + 1}`}
+                        className="w-24 h-16 object-cover"
+                      />
+                      <div className="absolute bottom-0 left-0 right-0 bg-black/60 text-white text-xs py-0.5 px-1 text-center">
+                        {(frame.time).toFixed(1)}s
+                      </div>
+                      {isBest && (
+                        <div className="absolute top-0 right-0 bg-green-500 text-white text-xs px-1.5 py-0.5 rounded-bl">
+                          ★
+                        </div>
+                      )}
+                      {hasPose && (
+                        <div className={`absolute top-0 left-0 text-xs px-1.5 py-0.5 rounded-br ${
+                          confidence > 0.7 ? 'bg-green-500 text-white' :
+                          confidence > 0.4 ? 'bg-yellow-500 text-white' :
+                          'bg-red-500 text-white'
+                        }`}>
+                          {(confidence * 100).toFixed(0)}%
+                        </div>
+                      )}
+                      {!hasPose && (
+                        <div className="absolute inset-0 bg-red-500/20 flex items-center justify-center">
+                          <span className="text-red-600 text-xl">✕</span>
+                        </div>
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
+              <p className="text-xs text-gray-500 mt-2">
+                💡 Tips: Pilih frame di mana pengendara dalam posisi menekan pedal (foot horizontal atau sedikit menekuk) untuk hasil terbaik.
+              </p>
+            </div>
+          )}
+
           {/* Canvas with image + skeleton */}
           <div ref={containerRef} className="bg-gray-900 rounded-xl overflow-hidden">
             <canvas ref={canvasRef} className="block mx-auto" />
+          </div>
+
+          {/* Canvas Instructions */}
+          <div className="text-center text-xs text-gray-500">
+            {editMode ? (
+              <span className="text-green-600">
+                ✏️ Mode edit aktif — Geser titik biru/merah/hijau pada canvas untuk memperbaiki posis
+              </span>
+            ) : (
+              <span>
+                Klik "✏️ Edit Mode" untuk menggeser titik landmark akurat
+              </span>
+            )}
           </div>
 
           {/* Angle results grid */}

@@ -1,6 +1,8 @@
 import { useState } from 'react';
 
 export default function RiderProfile({ data, onChange }) {
+  const [showFrameGeometry, setShowFrameGeometry] = useState(false);
+
   const [formData, setFormData] = useState({
     name: '',
     height: '',
@@ -10,11 +12,26 @@ export default function RiderProfile({ data, onChange }) {
     armLength: '',
     shoulderWidth: '',
     age: '',
+    frameGeometry: {
+      effectiveTopTube: '',
+      headTube: '',
+      seatTubeAngle: '',
+      headTubeAngle: '',
+      stack: '',
+      reach: '',
+    },
     ...data,
   });
 
   const handleChange = (field, value) => {
     const newData = { ...formData, [field]: value };
+    setFormData(newData);
+    onChange(newData);
+  };
+
+  const handleFrameGeometryChange = (field, value) => {
+    const newFrameGeometry = { ...formData.frameGeometry, [field]: value };
+    const newData = { ...formData, frameGeometry: newFrameGeometry };
     setFormData(newData);
     onChange(newData);
   };
@@ -157,6 +174,113 @@ export default function RiderProfile({ data, onChange }) {
             max="60"
           />
         </div>
+      </div>
+
+      {/* Frame Geometry - Optional */}
+      <div className="mt-6 border-t pt-4">
+        <button
+          type="button"
+          onClick={() => setShowFrameGeometry(!showFrameGeometry)}
+          className="flex items-center gap-2 text-sm font-medium text-blue-600 hover:text-blue-800"
+        >
+          <span>{showFrameGeometry ? '▼' : '▶'}</span>
+          🚲 Data Frame (Opsional)
+          <span className="text-gray-400 text-xs">- Untuk perbandingan dengan rekomendasi</span>
+        </button>
+
+        {showFrameGeometry && (
+          <div className="mt-4 grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-1">
+                Effective Top Tube (mm)
+              </label>
+              <input
+                type="number"
+                value={formData.frameGeometry.effectiveTopTube}
+                onChange={(e) => handleFrameGeometryChange('effectiveTopTube', parseFloat(e.target.value) || '')}
+                className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent transition text-sm"
+                placeholder="540"
+                min="400"
+                max="700"
+              />
+            </div>
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-1">
+                Head Tube (mm)
+              </label>
+              <input
+                type="number"
+                value={formData.frameGeometry.headTube}
+                onChange={(e) => handleFrameGeometryChange('headTube', parseFloat(e.target.value) || '')}
+                className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent transition text-sm"
+                placeholder="150"
+                min="80"
+                max="250"
+              />
+            </div>
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-1">
+                Seat Tube Angle (°)
+              </label>
+              <input
+                type="number"
+                step="0.1"
+                value={formData.frameGeometry.seatTubeAngle}
+                onChange={(e) => handleFrameGeometryChange('seatTubeAngle', parseFloat(e.target.value) || '')}
+                className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent transition text-sm"
+                placeholder="73.5"
+                min="70"
+                max="80"
+              />
+            </div>
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-1">
+                Head Tube Angle (°)
+              </label>
+              <input
+                type="number"
+                step="0.1"
+                value={formData.frameGeometry.headTubeAngle}
+                onChange={(e) => handleFrameGeometryChange('headTubeAngle', parseFloat(e.target.value) || '')}
+                className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent transition text-sm"
+                placeholder="73"
+                min="65"
+                max="78"
+              />
+            </div>
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-1">
+                Stack (mm)
+              </label>
+              <input
+                type="number"
+                value={formData.frameGeometry.stack}
+                onChange={(e) => handleFrameGeometryChange('stack', parseFloat(e.target.value) || '')}
+                className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent transition text-sm"
+                placeholder="550"
+                min="400"
+                max="700"
+              />
+            </div>
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-1">
+                Reach (mm)
+              </label>
+              <input
+                type="number"
+                value={formData.frameGeometry.reach}
+                onChange={(e) => handleFrameGeometryChange('reach', parseFloat(e.target.value) || '')}
+                className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent transition text-sm"
+                placeholder="380"
+                min="300"
+                max="500"
+              />
+            </div>
+            <p className="text-xs text-gray-500 md:col-span-2">
+              Data ini dapat ditemukan di spesifikasi frame sepeda Anda atau di situs produsen
+            </p>
+          </div>
+        )}
       </div>
 
       {/* Measurement Guide */}
