@@ -1,6 +1,174 @@
 // Bike Fitting Calculations
 
-import { BIKE_CATEGORIES, PURPOSE_TYPES } from './constants';
+import { BIKE_CATEGORIES, PURPOSE_TYPES, FRAME_GEOMETRY, HANDLEBAR_WIDTH, STEM_LENGTH } from './constants';
+
+/**
+ * Calculate frame size based on inseam
+ */
+export function calculateFrameSize(inseam, category = 'road') {
+  if (category === 'mtb') {
+    const sizeInches = inseam * 0.226;
+    const sizeCm = sizeInches * 2.54;
+    return {
+      value: Math.round(sizeCm),
+      valueInches: Math.round(sizeInches),
+      formula: `Inseam × 0.226 (inches)`,
+      unit: 'cm',
+      sizeLabel: getSizeLabel(sizeCm),
+    };
+  }
+  const sizeCm = inseam * 0.665;
+  return {
+    value: Math.round(sizeCm),
+    formula: `Inseam × 0.665`,
+    unit: 'cm',
+    sizeLabel: getSizeLabel(sizeCm),
+  };
+}
+
+function getSizeLabel(sizeCm) {
+  if (sizeCm < 50) return 'XS';
+  if (sizeCm < 53) return 'S';
+  if (sizeCm < 56) return 'M';
+  if (sizeCm < 59) return 'L';
+  if (sizeCm < 62) return 'XL';
+  return 'XXL';
+}
+
+/**
+ * Calculate handlebar width based on shoulder width
+ */
+export function calculateHandlebarWidth(shoulderWidth) {
+  // Drop bar: shoulder width + 2cm
+  const width = shoulderWidth + 2;
+  // Find closest standard size
+  const standardWidths = [38, 40, 42, 44, 46];
+  const closest = standardWidths.reduce((prev, curr) =>
+    Math.abs(curr - width) < Math.abs(prev - width) ? curr : prev
+  );
+  return {
+    value: closest,
+    exact: width,
+    formula: `Shoulder Width + 2cm`,
+    unit: 'cm',
+  };
+}
+
+/**
+ * Calculate stem length based on torso length
+ */
+export function calculateStemLengthFromTorso(torsoLength) {
+  if (torsoLength < 42) {
+    return {
+      min: 70,
+      max: 90,
+      recommended: 80,
+      category: 'Short',
+      formula: 'Torso < 42cm → 70-90mm',
+      unit: 'mm',
+    };
+  } else if (torsoLength <= 47) {
+    return {
+      min: 90,
+      max: 110,
+      recommended: 100,
+      category: 'Medium',
+      formula: 'Torso 42-47cm → 90-110mm',
+      unit: 'mm',
+    };
+  } else {
+    return {
+      min: 110,
+      max: 130,
+      recommended: 120,
+      category: 'Long',
+      formula: 'Torso > 47cm → 110-130mm',
+      unit: 'mm',
+    };
+  }
+}
+
+/**
+ * Calculate recommended top tube length based on body measurements
+ */
+export function calculateTopTubeTarget(torsoLength, armLength, purpose = 'performance') {
+  const total = torsoLength + armLength;
+  const factors = {
+    performance: 0.54,
+    comfort: 0.52,
+    injury: 0.52,
+  };
+  const factor = factors[purpose] || 0.53;
+  const result = total * factor;
+  return {
+    value: Math.round(result * 10) / 10,
+    formula: `(Torso + Arm) × ${factor}`,
+    unit: 'cm',
+  };
+}
+
+/**
+ * Compare user frame geometry with recommended values
+ */
+export function compareFrameGeometry(userFrame, recommendations) {
+  if (!userFrame || !recommendations) return null;
+
+  const comparisons = [];
+
+  if (userFrame.effectiveTopTube && recommendations.topTubeTarget) {
+    const diff = userFrame.effectiveTopTube - recommendations.topTubeTarget.value * 10;
+    comparisons.push({
+      measurement: 'Effective Top Tube',
+      user: userFrame.effectiveTopTube,
+      recommended: recommendations.topTubeTarget.value * 10,
+      diff: Math.round(diff),
+      unit: 'mm',
+      status: Math.abs(diff) < 10 ? 'optimal' : Math.abs(diff) < 20 ? 'acceptable' : 'needs_adjustment',
+      note: diff > 0 ? 'Frame terlalu panjang' : diff < -10 ? 'Frame terlalu pendek' : 'Sesuai',
+    });
+  }
+
+  if (userFrame.headTube && recommendations.headTubeTarget) {
+    const diff = userFrame.headTube - recommendations.headTubeTarget;
+    comparisons.push({
+      measurement: 'Head Tube',
+      user: userFrame.headTube,
+      recommended: recommendations.headTubeTarget,
+      diff: Math.round(diff),
+      unit: 'mm',
+      status: Math.abs(diff) < 15 ? 'optimal' : Math.abs(diff) < 30 ? 'acceptable' : 'needs_adjustment',
+      note: diff > 0 ? 'Head tube terlalu tinggi' : diff < -15 ? 'Head tube terlalu pendek' : 'Sesuai',
+    });
+  }
+
+  if (userFrame.stack && recommendations.stackTarget) {
+    const diff = userFrame.stack - recommendations.stackTarget;
+    comparisons.push({
+      measurement: 'Stack',
+      user: userFrame.stack,
+      recommended: recommendations.stackTarget,
+      diff: Math.round(diff),
+      unit: 'mm',
+      status: Math.abs(diff) < 15 ? 'optimal' : Math.abs(diff) < 30 ? 'acceptable' : 'needs_adjustment',
+      note: diff > 0 ? 'Posisi terlalu tegak' : diff < -15 ? 'Posisi terlalu rendah' : 'Sesuai',
+    });
+  }
+
+  if (userFrame.reach && recommendations.reachTarget) {
+    const diff = userFrame.reach - recommendations.reachTarget;
+    comparisons.push({
+      measurement: 'Reach',
+      user: userFrame.reach,
+      recommended: recommendations.reachTarget,
+      diff: Math.round(diff),
+      unit: 'mm',
+      status: Math.abs(diff) < 10 ? 'optimal' : Math.abs(diff) < 20 ? 'acceptable' : 'needs_adjustment',
+      note: diff > 0 ? 'Reach terlalu jauh' : diff < -10 ? 'Reach terlalu dekat' : 'Sesuai',
+    });
+  }
+
+  return comparisons;
+}
 
 /**
  * Calculate saddle height based on inseam and preferences
@@ -278,6 +446,31 @@ export function generateRecommendations(riderData) {
     });
   }
 
+  // Frame Size
+  const frameSize = calculateFrameSize(inseam, category);
+
+  // Handlebar Width
+  const handlebarWidth = shoulderWidth ? calculateHandlebarWidth(shoulderWidth) : null;
+
+  // Stem Length from Torso
+  const stemFromTorso = torsoLength ? calculateStemLengthFromTorso(torsoLength) : null;
+
+  // Top Tube Target
+  const topTubeTarget = (torsoLength && armLength) ? calculateTopTubeTarget(torsoLength, armLength, purpose) : null;
+
+  // Frame Geometry Recommendations
+  const frameRecommendations = {
+    topTubeTarget,
+    headTubeTarget: frameSize.value ? (FRAME_GEOMETRY[category]?.headTube?.[frameSize.value]?.min + FRAME_GEOMETRY[category]?.headTube?.[frameSize.value]?.max) / 2 : null,
+    stackTarget: null,
+    reachTarget: null,
+  };
+
+  // Compare user frame if provided
+  const frameComparison = (riderData.frameGeometry && frameRecommendations)
+    ? compareFrameGeometry(riderData.frameGeometry, frameRecommendations)
+    : null;
+
   return {
     recommendations,
     summary: {
@@ -287,6 +480,12 @@ export function generateRecommendations(riderData) {
       stemLength,
       crankLength,
       saddleTilt,
+      frameSize,
+      handlebarWidth,
+      stemFromTorso,
+      topTubeTarget,
+      frameRecommendations,
+      frameComparison,
     },
   };
 }

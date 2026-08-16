@@ -76,7 +76,11 @@ export function AppProvider({ children }) {
   // Navigate steps
   const goToStep = useCallback((step) => {
     setCurrentStep(step);
-  }, []);
+    // When going to results step, ensure recommendations are calculated
+    if (step === 6) {
+      calculateRecommendations();
+    }
+  }, [calculateRecommendations]);
 
   const nextStep = useCallback(() => {
     setCurrentStep((prev) => Math.min(prev + 1, 6));
