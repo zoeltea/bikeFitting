@@ -453,6 +453,8 @@ export default function PoseAnalyzer({ mediaData, riderData, onAnalysisComplete 
         comparisons,
         recommendations: generateAngleRecommendations(angles, riderData),
         timestamp: new Date().toISOString(),
+        originalImageUrl: URL.createObjectURL(mediaData.file),
+        analyzedImageUrl: canvasRef.current ? canvasRef.current.toDataURL('image/jpeg', 0.9) : null,
       };
 
       setResults(analysisResults);
@@ -481,6 +483,7 @@ export default function PoseAnalyzer({ mediaData, riderData, onAnalysisComplete 
       landmarks: { ...lm },
       comparisons,
       recommendations: generateAngleRecommendations(angles, riderData),
+      analyzedImageUrl: canvasRef.current ? canvasRef.current.toDataURL('image/jpeg', 0.9) : results.analyzedImageUrl,
     };
     setResults(updated);
     setHasChanges(false);
