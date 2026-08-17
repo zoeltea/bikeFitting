@@ -4,6 +4,7 @@ import RiderProfile from './components/RiderProfile';
 import BikeSetup from './components/BikeSetup';
 import PainComplaint from './components/PainComplaint';
 import MediaUpload from './components/MediaUpload';
+import SmartTrainerPanel from './components/SmartTrainerPanel';
 import PoseAnalyzer from './components/PoseAnalyzer';
 import ResultDashboard from './components/ResultDashboard';
 import LoginPage from './pages/LoginPage';
@@ -177,6 +178,7 @@ function AppContent() {
         {currentStep === 4 && (
           <div className="space-y-6">
             <MediaUpload data={mediaData} onChange={updateMediaData} />
+            <SmartTrainerPanel />
             <div className="flex justify-between items-center">
               <button
                 onClick={prevStep}

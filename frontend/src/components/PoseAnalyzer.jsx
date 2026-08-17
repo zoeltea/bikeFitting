@@ -156,14 +156,27 @@ export default function PoseAnalyzer({ mediaData, riderData, onAnalysisComplete 
   const extractVideoFrames = async (videoUrl, numFrames = 8) => {
     return new Promise((resolve, reject) => {
       const video = document.createElement('video');
-      video.crossOrigin = 'anonymous';
       video.muted = true;
+      video.playsInline = true;
       video.preload = 'auto';
 
-      video.onloadedmetadata = async () => {
-        const duration = video.duration;
-        const width = video.videoWidth;
-        const height = video.videoHeight;
+      let settled = false;
+      const timeout = setTimeout(() => {
+        if (!settled) {
+          settled = true;
+          video.src = '';
+          reject(new Error('Timeout: Video tidak dapat dimuat. Pastikan file video valid.'));
+        }
+      }, 30000);
+
+      const cleanup = () => {
+        clearTimeout(timeout);
+        video.removeAttribute('src');
+        video.load();
+      };
+
+      // Method for videos with known duration (uploaded files)
+      const extractBySeeking = async (duration, width, height) => {
         const interval = duration / (numFrames + 1);
         const frames = [];
         const tempCanvas = document.createElement('canvas');
@@ -171,28 +184,172 @@ export default function PoseAnalyzer({ mediaData, riderData, onAnalysisComplete 
         tempCanvas.height = height;
         const ctx = tempCanvas.getContext('2d');
 
+        try {
+          await video.play();
+          await new Promise((r) => setTimeout(r, 300));
+          video.pause();
+        } catch (e) { /* ok */ }
+
         for (let i = 1; i <= numFrames; i++) {
           const time = interval * i;
           video.currentTime = time;
-          await new Promise((res) => {
-            video.onseeked = res;
+
+          await new Promise((res, rej) => {
+            const seekTimeout = setTimeout(() => rej(new Error(`Timeout seeking ke ${time}s`)), 5000);
+            const onSeeked = () => {
+              clearTimeout(seekTimeout);
+              video.onseeked = null;
+              res();
+            };
+            video.onseeked = onSeeked;
+            if (Math.abs(video.currentTime - time) < 0.1) {
+              clearTimeout(seekTimeout);
+              video.onseeked = null;
+              res();
+            }
           });
+
           ctx.drawImage(video, 0, 0, width, height);
-          const imageData = tempCanvas.toDataURL('image/jpeg', 0.85);
           frames.push({
             index: i - 1,
             time: Math.round(time * 1000) / 1000,
-            imageData,
+            imageData: tempCanvas.toDataURL('image/jpeg', 0.85),
             width,
             height,
           });
         }
 
-        video.src = '';
-        resolve({ frames, duration, width, height });
+        return frames;
       };
 
-      video.onerror = () => reject(new Error('Gagal memuat video.'));
+      // Method for recorded blobs (duration = Infinity)
+      // Play video and extract frames at regular intervals using polling
+      const extractByPlaying = (width, height) => {
+        return new Promise((res, rej) => {
+          const frames = [];
+          const tempCanvas = document.createElement('canvas');
+          tempCanvas.width = width;
+          tempCanvas.height = height;
+          const ctx = tempCanvas.getContext('2d');
+          const intervalMs = 800; // capture frame every 800ms
+          let nextCapture = 0;
+          let frameIdx = 0;
+          let ended = false;
+
+          const capture = () => {
+            ctx.drawImage(video, 0, 0, width, height);
+            frames.push({
+              index: frameIdx,
+              time: Math.round(video.currentTime * 1000) / 1000,
+              imageData: tempCanvas.toDataURL('image/jpeg', 0.85),
+              width,
+              height,
+            });
+            frameIdx++;
+          };
+
+          const check = () => {
+            if (ended || frameIdx >= numFrames) {
+              video.onended = null;
+              video.pause();
+              clearInterval(pollId);
+              if (frames.length === 0) {
+                rej(new Error('Tidak berhasil mengekstrak frame dari video.'));
+              } else {
+                res(frames);
+              }
+              return;
+            }
+            if (video.currentTime >= nextCapture) {
+              capture();
+              nextCapture += intervalMs / 1000;
+            }
+          };
+
+          video.onended = () => {
+            ended = true;
+            // Capture one last frame at the end if we haven't reached numFrames
+            if (frameIdx < numFrames && video.currentTime > 0) {
+              capture();
+            }
+            video.onended = null;
+            video.pause();
+            clearInterval(pollId);
+            if (frames.length === 0) {
+              rej(new Error('Video terlalu pendek untuk dianalisis.'));
+            } else {
+              res(frames);
+            }
+          };
+
+          const pollId = setInterval(check, 100);
+
+          video.play().catch((e) => {
+            clearInterval(pollId);
+            rej(new Error('Tidak dapat memutar video: ' + e.message));
+          });
+        });
+      };
+
+      const onReady = async () => {
+        if (settled) return;
+        settled = true;
+
+        try {
+          const width = video.videoWidth;
+          const height = video.videoHeight;
+          if (!width || !height) {
+            cleanup();
+            reject(new Error('Resolusi video tidak terbaca.'));
+            return;
+          }
+
+          const duration = video.duration;
+          const isKnownDuration = duration && isFinite(duration) && duration > 0.1;
+
+          let frames;
+          if (isKnownDuration) {
+            frames = await extractBySeeking(duration, width, height);
+          } else {
+            // Duration Infinity or NaN — play and capture frames
+            frames = await extractByPlaying(width, height);
+          }
+
+          cleanup();
+          resolve({
+            frames,
+            duration: isKnownDuration ? duration : frames[frames.length - 1]?.time || 0,
+            width,
+            height,
+          });
+        } catch (err) {
+          cleanup();
+          reject(err);
+        }
+      };
+
+      // Use multiple events as fallback for blob URLs
+      video.onloadeddata = onReady;
+      video.oncanplay = onReady;
+
+      // Fallback: polling check
+      const pollId = setInterval(() => {
+        if (settled) { clearInterval(pollId); return; }
+        if (video.readyState >= 2 && video.videoWidth > 0) {
+          clearInterval(pollId);
+          onReady();
+        }
+      }, 500);
+
+      video.onerror = () => {
+        if (!settled) {
+          settled = true;
+          clearInterval(pollId);
+          cleanup();
+          reject(new Error('Gagal memuat video. Format mungkin tidak didukung.'));
+        }
+      };
+
       video.src = videoUrl;
     });
   };
