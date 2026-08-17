@@ -919,34 +919,62 @@ export default function PoseAnalyzer({ mediaData, riderData, onAnalysisComplete 
     const painAreas = riderData?.painAreas || [];
     const ranges = angleRanges;
 
+    // Knee angle → saddle height adjustment
+    // Biomechanics: ~1° knee angle change ≈ 2.5mm saddle height
+    const KNEE_DEG_TO_SADDLE_MM = 2.5;
     const kneeRange = ranges.knee.optimal;
     if (angles.knee < kneeRange.min) {
-      recs.push({ area: 'Knee', current: angles.knee.toFixed(1), target: `${kneeRange.min}-${kneeRange.max}°`, status: 'needs_adjustment', message: 'Sudut lutut terlalu rendah. Naikkan saddle 2-3mm.', action: 'Naikkan Saddle' });
+      const diff = kneeRange.min - angles.knee;
+      const mm = Math.round(diff * KNEE_DEG_TO_SADDLE_MM);
+      recs.push({ area: 'Knee', current: angles.knee.toFixed(1), target: `${kneeRange.min}-${kneeRange.max}°`, status: 'needs_adjustment', message: `Sudut lutut terlalu rendah (${diff.toFixed(1)}°). Naikkan saddle ~${mm}mm.`, action: 'Naikkan Saddle', adjustmentMm: mm });
     } else if (angles.knee > kneeRange.max) {
-      recs.push({ area: 'Knee', current: angles.knee.toFixed(1), target: `${kneeRange.min}-${kneeRange.max}°`, status: 'needs_adjustment', message: 'Sudut lutut terlalu tinggi. Turunkan saddle 2-3mm.', action: 'Turunkan Saddle' });
+      const diff = angles.knee - kneeRange.max;
+      const mm = Math.round(diff * KNEE_DEG_TO_SADDLE_MM);
+      recs.push({ area: 'Knee', current: angles.knee.toFixed(1), target: `${kneeRange.min}-${kneeRange.max}°`, status: 'needs_adjustment', message: `Sudut lutut terlalu tinggi (${diff.toFixed(1)}°). Turunkan saddle ~${mm}mm.`, action: 'Turunkan Saddle', adjustmentMm: -mm });
     }
 
+    // Hip angle → reach/stem adjustment
+    // Approximate: 1° hip angle change ≈ 3-4mm stem length or ~2-3mm spacer
+    const HIP_DEG_TO_MM = 3.5;
     const hipRange = ranges.hip.optimal;
     if (angles.hip < hipRange.min) {
-      recs.push({ area: 'Hip', current: angles.hip.toFixed(1), target: `${hipRange.min}-${hipRange.max}°`, status: 'needs_adjustment', message: 'Sudut pinggul terlalu sempit. Pendekkan reach atau naikkan handlebar.', action: 'Pendekkan Reach' });
+      const diff = hipRange.min - angles.hip;
+      const mm = Math.round(diff * HIP_DEG_TO_MM);
+      recs.push({ area: 'Hip', current: angles.hip.toFixed(1), target: `${hipRange.min}-${hipRange.max}°`, status: 'needs_adjustment', message: `Sudut pinggul terlalu sempit (${diff.toFixed(1)}°). Pendekkan stem ~${mm}mm atau naikkan handlebar.`, action: 'Pendekkan Reach' });
     } else if (angles.hip > hipRange.max) {
-      recs.push({ area: 'Hip', current: angles.hip.toFixed(1), target: `${hipRange.min}-${hipRange.max}°`, status: 'needs_adjustment', message: 'Sudut pinggul terlalu lebar. Panjangkan reach atau turunkan handlebar.', action: 'Panjangkan Reach' });
+      const diff = angles.hip - hipRange.max;
+      const mm = Math.round(diff * HIP_DEG_TO_MM);
+      recs.push({ area: 'Hip', current: angles.hip.toFixed(1), target: `${hipRange.min}-${hipRange.max}°`, status: 'needs_adjustment', message: `Sudut pinggul terlalu lebar (${diff.toFixed(1)}°). Panjangkan stem ~${mm}mm atau turunkan handlebar.`, action: 'Panjangkan Reach' });
     }
 
+    // Ankle angle → cleat position
+    // Approximate: 1° ankle angle change ≈ 2-3mm cleat movement
+    const ANKLE_DEG_TO_MM = 2.5;
     if (angles.ankle != null) {
       const ankleRange = ranges.ankle.optimal;
       if (angles.ankle < ankleRange.min) {
-        recs.push({ area: 'Ankle', current: angles.ankle.toFixed(1), target: `${ankleRange.min}-${ankleRange.max}°`, status: 'needs_adjustment', message: 'Sudut ankle terlalu kecil. Cobalah posisi cleat yang lebih ke depan.', action: 'Adjust Cleat' });
+        const diff = ankleRange.min - angles.ankle;
+        const mm = Math.round(diff * ANKLE_DEG_TO_MM);
+        recs.push({ area: 'Ankle', current: angles.ankle.toFixed(1), target: `${ankleRange.min}-${ankleRange.max}°`, status: 'needs_adjustment', message: `Sudut ankle terlalu kecil (${diff.toFixed(1)}°). Geser cleat ~${mm}mm ke depan.`, action: 'Adjust Cleat' });
       } else if (angles.ankle > ankleRange.max) {
-        recs.push({ area: 'Ankle', current: angles.ankle.toFixed(1), target: `${ankleRange.min}-${ankleRange.max}°`, status: 'needs_adjustment', message: 'Sudut ankle terlalu besar. Cobalah posisi cleat yang lebih ke belakang.', action: 'Adjust Cleat' });
+        const diff = angles.ankle - ankleRange.max;
+        const mm = Math.round(diff * ANKLE_DEG_TO_MM);
+        recs.push({ area: 'Ankle', current: angles.ankle.toFixed(1), target: `${ankleRange.min}-${ankleRange.max}°`, status: 'needs_adjustment', message: `Sudut ankle terlalu besar (${diff.toFixed(1)}°). Geser cleat ~${mm}mm ke belakang.`, action: 'Adjust Cleat' });
       }
     }
 
+    // Shoulder angle → handlebar height/spacers
+    // Approximate: 1° shoulder angle change ≈ 2-3mm spacer height
+    const SHOULDER_DEG_TO_MM = 2.5;
     const shoulderRange = ranges.shoulder.optimal;
     if (angles.shoulder < shoulderRange.min) {
-      recs.push({ area: 'Shoulder', current: angles.shoulder.toFixed(1), target: `${shoulderRange.min}-${shoulderRange.max}°`, status: 'needs_adjustment', message: 'Sudut bahu terlalu rendah. Naikkan handlebar atau pendekkan stem.', action: 'Naikkan Handlebar' });
+      const diff = shoulderRange.min - angles.shoulder;
+      const mm = Math.round(diff * SHOULDER_DEG_TO_MM);
+      recs.push({ area: 'Shoulder', current: angles.shoulder.toFixed(1), target: `${shoulderRange.min}-${shoulderRange.max}°`, status: 'needs_adjustment', message: `Sudut bahu terlalu rendah (${diff.toFixed(1)}°). Tambah spacer ~${mm}mm atau naikkan handlebar.`, action: 'Naikkan Handlebar' });
     } else if (angles.shoulder > shoulderRange.max) {
-      recs.push({ area: 'Shoulder', current: angles.shoulder.toFixed(1), target: `${shoulderRange.min}-${shoulderRange.max}°`, status: 'needs_adjustment', message: 'Sudut bahu terlalu tinggi. Turunkan handlebar atau panjangkan stem.', action: 'Turunkan Handlebar' });
+      const diff = angles.shoulder - shoulderRange.max;
+      const mm = Math.round(diff * SHOULDER_DEG_TO_MM);
+      recs.push({ area: 'Shoulder', current: angles.shoulder.toFixed(1), target: `${shoulderRange.min}-${shoulderRange.max}°`, status: 'needs_adjustment', message: `Sudut bahu terlalu tinggi (${diff.toFixed(1)}°). Hapus spacer ~${mm}mm atau turunkan handlebar.`, action: 'Turunkan Handlebar' });
     }
 
     if (painAreas.includes('knee_front')) {
