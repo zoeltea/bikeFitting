@@ -1,5 +1,6 @@
 import { useState, useRef, useCallback, useEffect } from 'react';
-import { Upload, Video, Camera, X, CheckCircle, Circle } from 'lucide-react';
+import { Upload, Video, Camera, X, CheckCircle, Circle, Scan } from 'lucide-react';
+import LivePoseOverlay from './LivePoseOverlay';
 
 export default function MediaUpload({ data, onChange }) {
   const [preview, setPreview] = useState(null);
@@ -7,6 +8,7 @@ export default function MediaUpload({ data, onChange }) {
   const fileInputRef = useRef(null);
 
   const [cameraMode, setCameraMode] = useState(false);
+  const [livePreviewMode, setLivePreviewMode] = useState(false);
   const [cameraStream, setCameraStream] = useState(null);
   const [isRecording, setIsRecording] = useState(false);
   const [recordingTime, setRecordingTime] = useState(0);
@@ -341,17 +343,52 @@ export default function MediaUpload({ data, onChange }) {
         </div>
       )}
 
+      {/* Live Pose Preview Mode */}
+      {livePreviewMode && (
+        <div className="mb-6">
+          <LivePoseOverlay
+            onUsePhoto={(media) => {
+              setPreview(media.preview);
+              setMediaType(media.type);
+              setLivePreviewMode(false);
+              onChange({
+                ...data,
+                file: media.file,
+                preview: media.preview,
+                type: media.type,
+                name: media.name,
+              });
+            }}
+          />
+          <button
+            onClick={() => setLivePreviewMode(false)}
+            className="mt-3 text-sm text-gray-500 hover:text-gray-700 underline"
+          >
+            Kembali ke menu upload
+          </button>
+        </div>
+      )}
+
       {/* Camera & Upload Buttons */}
-      {!cameraMode && !preview && (
+      {!cameraMode && !preview && !livePreviewMode && (
         <div className="mt-6 border-t pt-6">
           <h3 className="text-lg font-semibold text-gray-700 mb-4">Atau Rekam Langsung</h3>
-          <button
-            onClick={openCamera}
-            className="flex items-center gap-2 px-6 py-3 bg-blue-600 hover:bg-blue-700 text-white rounded-lg transition"
-          >
-            <Video className="w-5 h-5" />
-            <span>Buka Kamera</span>
-          </button>
+          <div className="flex flex-wrap gap-3">
+            <button
+              onClick={() => setLivePreviewMode(true)}
+              className="flex items-center gap-2 px-6 py-3 bg-green-600 hover:bg-green-700 text-white rounded-lg transition"
+            >
+              <Scan className="w-5 h-5" />
+              <span>Live Pose Detection</span>
+            </button>
+            <button
+              onClick={openCamera}
+              className="flex items-center gap-2 px-6 py-3 bg-blue-600 hover:bg-blue-700 text-white rounded-lg transition"
+            >
+              <Video className="w-5 h-5" />
+              <span>Buka Kamera (Rekam)</span>
+            </button>
+          </div>
         </div>
       )}
     </div>
