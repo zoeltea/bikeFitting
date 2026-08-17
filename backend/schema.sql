@@ -1,0 +1,3 @@
+CREATE USER postgres WITH SUPERUSER PASSWORD 'postgres123';
+CREATE DATABASE bikefit_db OWNER postgres;
+GRANT ALL PRIVILEGES ON DATABASE bikefit_db TO postgres;

@@ -241,12 +241,12 @@ export function calculateReach(torsoLength, armLength, category = 'road') {
  * Calculate crank length based on inseam
  */
 export function calculateCrankLength(inseam) {
-  const result = inseam * 0.216;
+  const result = inseam * 2.16;
   // Round to nearest 2.5mm
   const rounded = Math.round(result / 2.5) * 2.5;
   return {
     value: rounded,
-    formula: `Inseam × 0.216`,
+    formula: `Inseam × 2.16`,
     unit: 'mm',
   };
 }
@@ -493,15 +493,15 @@ export function generateRecommendations(riderData) {
 function calculateStemLength(torsoLength, armLength, category) {
   const totalLength = torsoLength + armLength;
   const factor = {
-    road: 0.26,
-    gravel: 0.24,
-    mtb: 0.22,
-    triathlon: 0.28,
+    road: 0.90,
+    gravel: 0.85,
+    mtb: 0.75,
+    triathlon: 1.0,
   };
-  const result = totalLength * (factor[category] || 0.26);
+  const result = totalLength * (factor[category] || 0.90);
   return {
     value: Math.round(result / 5) * 5, // Round to nearest 5mm
-    formula: `(Torso + Arm) × ${factor[category] || 0.26}`,
+    formula: `(Torso + Arm) × ${factor[category] || 0.90}`,
     unit: 'mm',
   };
 }

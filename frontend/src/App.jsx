@@ -1,3 +1,4 @@
+import { useCallback } from 'react';
 import { AppProvider, useApp } from './context/AppContext';
 import RiderProfile from './components/RiderProfile';
 import BikeSetup from './components/BikeSetup';
@@ -5,9 +6,22 @@ import PainComplaint from './components/PainComplaint';
 import MediaUpload from './components/MediaUpload';
 import PoseAnalyzer from './components/PoseAnalyzer';
 import ResultDashboard from './components/ResultDashboard';
+import LoginPage from './pages/LoginPage';
+import RegisterPage from './pages/RegisterPage';
+
+const STEPS = [
+  { id: 1, name: 'Profil Rider', icon: '👤' },
+  { id: 2, name: 'Setup Sepeda', icon: '🚲' },
+  { id: 3, name: 'Keluhan Nyeri', icon: '🩹' },
+  { id: 4, name: 'Upload Foto', icon: '📸' },
+  { id: 5, name: 'Analisis Pose', icon: '🔬' },
+  { id: 6, name: 'Hasil & Rekomendasi', icon: '📊' },
+];
 
 function AppContent() {
   const {
+    isLoggedIn,
+    user,
     riderData,
     mediaData,
     analysisResults,
@@ -20,41 +34,50 @@ function AppContent() {
     goToStep,
     nextStep,
     prevStep,
+    login,
+    register,
+    logout,
+    calculateRecommendations,
   } = useApp();
 
-  const steps = [
-    { id: 1, name: 'Profil', icon: '👤', component: 'profile' },
-    { id: 2, name: 'Sepeda', icon: '🚴', component: 'bike' },
-    { id: 3, name: 'Keluhan', icon: '🩺', component: 'pain' },
-    { id: 4, name: 'Upload', icon: '📹', component: 'upload', optional: true },
-    { id: 5, name: 'Analisis', icon: '🔬', component: 'analysis', optional: true },
-    { id: 6, name: 'Hasil', icon: '📊', component: 'result' },
-  ];
-
-  const canProceed = () => {
-    switch (currentStep) {
-      case 1:
-        return riderData.inseam; // At minimum, inseam is required
-      case 2:
-        return riderData.category && riderData.purpose;
-      case 3:
-        return true; // Pain is optional
-      case 4:
-        return true; // Upload is optional - can skip to results
-      case 5:
-        return true; // Analysis is optional
-      default:
-        return true;
-    }
-  };
-
-  const skipToResults = () => {
+  const skipToResults = useCallback(() => {
+    calculateRecommendations();
     goToStep(6);
-  };
+  }, [calculateRecommendations, goToStep]);
+
+  if (!isLoggedIn) {
+    return (
+      <div className="min-h-screen bg-gray-100 flex items-center justify-center">
+        <div className="bg-white p-8 rounded-lg shadow-lg max-w-md w-full">
+          <h2 className="text-2xl font-bold text-gray-800 mb-6">Bike Fitting Pro</h2>
+          <div className="space-y-4">
+            <h3 className="font-semibold text-gray-700">Login</h3>
+            <LoginPage onLogin={() => {}} />
+            <hr className="my-4" />
+            <h3 className="font-semibold text-gray-700">Daftar Akun Baru</h3>
+            <RegisterPage onRegister={() => {}} />
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  const userInfo = user ? (
+    <div className="flex items-center gap-4">
+      <span className="text-lg font-medium text-gray-800">
+        {user.name || user.email}
+      </span>
+      <button
+        onClick={logout}
+        className="px-3 py-1 text-xs text-gray-500 hover:text-red-600"
+      >
+        Logout
+      </button>
+    </div>
+  ) : null;
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-gray-50 to-blue-50">
-      {/* Header */}
       <header className="bg-white shadow-sm sticky top-0 z-50">
         <div className="max-w-6xl mx-auto px-4 py-4">
           <div className="flex items-center justify-between">
@@ -65,71 +88,64 @@ function AppContent() {
                 <p className="text-sm text-gray-500">Analisis Bike Fit Profesional</p>
               </div>
             </div>
-            <div className="hidden md:flex items-center gap-2 text-sm text-gray-500">
-              <span className="px-3 py-1 bg-green-100 text-green-700 rounded-full">
-                ✅ Client-Side
-              </span>
-              <span className="px-3 py-1 bg-blue-100 text-blue-700 rounded-full">
-                🔒 Privacy First
-              </span>
-            </div>
+            {userInfo}
           </div>
         </div>
       </header>
 
-      {/* Step Navigation */}
       <nav className="bg-white border-b sticky top-[72px] z-40">
         <div className="max-w-6xl mx-auto px-4">
           <div className="flex overflow-x-auto py-3 gap-1">
-            {steps.map((step) => (
-              <button
-                key={step.id}
-                onClick={() => goToStep(step.id)}
-                className={`flex items-center gap-2 px-4 py-2 rounded-lg whitespace-nowrap transition ${
-                  currentStep === step.id
-                    ? 'bg-blue-600 text-white'
-                    : currentStep > step.id
-                    ? 'bg-green-100 text-green-700'
-                    : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
-                }`}
-              >
-                <span>{step.icon}</span>
-                <span className="font-medium">{step.name}</span>
-                {currentStep > step.id && <span>✓</span>}
-              </button>
-            ))}
+            {STEPS.map((step) => {
+              const isCompleted = currentStep > step.id;
+              const isCurrent = currentStep === step.id;
+
+              const stepClass = isCurrent
+                ? 'bg-blue-600 text-white'
+                : isCompleted
+                  ? 'bg-green-100 text-green-700'
+                  : 'bg-gray-100 text-gray-600 hover:bg-gray-200';
+
+              return (
+                <button
+                  key={step.id}
+                  onClick={() => goToStep(step.id)}
+                  className={`flex items-center gap-2 px-4 py-2 rounded-lg whitespace-nowrap transition ${stepClass}`}
+                >
+                  <span>{step.icon}</span>
+                  <span className="font-medium">{step.name}</span>
+                  {isCompleted && <span>✓</span>}
+                </button>
+              );
+            })}
           </div>
         </div>
       </nav>
 
-      {/* Main Content */}
       <main className="max-w-6xl mx-auto px-4 py-8">
-        {/* Step 1: Rider Profile */}
         {currentStep === 1 && (
           <div className="space-y-6">
             <RiderProfile data={riderData} onChange={updateRiderData} />
             <NavigationButtons
-              onPrev={prevStep}
+              onPrev={() => {}}
               onNext={nextStep}
-              canProceed={canProceed()}
-              isFirst={currentStep === 1}
+              canProceed={riderData.inseam}
+              isFirst
             />
           </div>
         )}
 
-        {/* Step 2: Bike Setup */}
         {currentStep === 2 && (
           <div className="space-y-6">
             <BikeSetup data={riderData} onChange={updateRiderData} />
             <NavigationButtons
               onPrev={prevStep}
               onNext={nextStep}
-              canProceed={canProceed()}
+              canProceed={riderData.category && riderData.purpose}
             />
           </div>
         )}
 
-        {/* Step 3: Pain Complaint */}
         {currentStep === 3 && (
           <div className="space-y-6">
             <PainComplaint data={riderData} onChange={updateRiderData} />
@@ -158,7 +174,6 @@ function AppContent() {
           </div>
         )}
 
-        {/* Step 4: Media Upload */}
         {currentStep === 4 && (
           <div className="space-y-6">
             <MediaUpload data={mediaData} onChange={updateMediaData} />
@@ -193,7 +208,6 @@ function AppContent() {
           </div>
         )}
 
-        {/* Step 5: Pose Analysis */}
         {currentStep === 5 && (
           <div className="space-y-6">
             <PoseAnalyzer
@@ -204,13 +218,12 @@ function AppContent() {
             <NavigationButtons
               onPrev={prevStep}
               onNext={nextStep}
-              canProceed={canProceed()}
+              canProceed
               nextLabel="Lihat Hasil"
             />
           </div>
         )}
 
-        {/* Step 6: Results */}
         {currentStep === 6 && (
           <ResultDashboard
             riderData={riderData}
@@ -221,14 +234,10 @@ function AppContent() {
         )}
       </main>
 
-      {/* Footer */}
       <footer className="bg-white border-t mt-12">
         <div className="max-w-6xl mx-auto px-4 py-6">
           <div className="text-center text-sm text-gray-500">
             <p>🚴 Bike Fitting Pro - Analisis Bike Fit Profesional</p>
-            <p className="mt-1">
-              Dikembangkan dengan ❤️ untuk komunitas bersepeda
-            </p>
             <p className="mt-2 text-xs">
               ⚠️ Disclaimer: Aplikasi ini adalah alat bantu. Untuk bike fit profesional, konsultasikan dengan bike fitter bersertifikat.
             </p>
