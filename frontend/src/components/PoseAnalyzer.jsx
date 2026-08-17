@@ -1,6 +1,6 @@
 import { useState, useRef, useEffect, useCallback } from 'react';
 import { compareAngleWithTarget } from '../utils/angleCalculations';
-import { BIKE_CATEGORIES, PURPOSE_TYPES } from '../utils/constants';
+import { BIKE_CATEGORIES, PURPOSE_TYPES, PEDAL_POSITIONS } from '../utils/constants';
 
 const DEFAULT_RANGES = {
   shoulder: { optimal: { min: 65, max: 80 } },
@@ -98,7 +98,15 @@ export default function PoseAnalyzer({ mediaData, riderData, onAnalysisComplete 
   const dragPointRef = useRef(null);
   const canvasSizeRef = useRef({ width: 0, height: 0 });
   const imgSizeRef = useRef({ width: 1, height: 1 });
-  const listenersAttachedRef = useRef(false);
+
+  // Dual-photo refs (BDC + TDC)
+  const [isDualMode, setIsDualMode] = useState(false);
+  const bdcCanvasRef = useRef(null);
+  const tdcCanvasRef = useRef(null);
+  const bdcContainerRef = useRef(null);
+  const tdcContainerRef = useRef(null);
+  const dualImageRefs = useRef({ bdc: null, tdc: null });
+  const dualLandmarksRefs = useRef({ bdc: null, tdc: null });
 
   useEffect(() => {
     setAngleRanges(getAngleRanges(riderData.category, riderData.purpose));
@@ -428,6 +436,89 @@ export default function PoseAnalyzer({ mediaData, riderData, onAnalysisComplete 
     };
   };
 
+  // Draw image + skeleton on any canvas (used for dual-photo static display)
+  const drawStaticCanvas = useCallback((canvas, img, lm, canvasWidth, canvasHeight) => {
+    if (!canvas || !img || !lm) return;
+    const ctx = canvas.getContext('2d');
+    canvas.width = canvasWidth;
+    canvas.height = canvasHeight;
+    ctx.clearRect(0, 0, canvasWidth, canvasHeight);
+    ctx.drawImage(img, 0, 0, canvasWidth, canvasHeight);
+
+    const toX = (x) => x * canvasWidth;
+    const toY = (y) => y * canvasHeight;
+
+    ctx.strokeStyle = '#3b82f6';
+    ctx.lineWidth = 3;
+    ctx.shadowColor = 'rgba(0,0,0,0.3)';
+    ctx.shadowBlur = 2;
+    CONNECTIONS.forEach(([a, b]) => {
+      if (lm[a] && lm[b]) {
+        ctx.beginPath();
+        ctx.moveTo(toX(lm[a].x), toY(lm[a].y));
+        ctx.lineTo(toX(lm[b].x), toY(lm[b].y));
+        ctx.stroke();
+      }
+    });
+    ctx.shadowBlur = 0;
+
+    const angles = calculateAngles(lm);
+    const drawLabel = (x, y, text, color) => {
+      ctx.font = 'bold 12px Inter, sans-serif';
+      const m = ctx.measureText(text);
+      const pad = 3;
+      ctx.fillStyle = color;
+      ctx.globalAlpha = 0.85;
+      ctx.beginPath();
+      ctx.roundRect(x - m.width / 2 - pad, y - 7 - pad, m.width + pad * 2, 14 + pad * 2, 4);
+      ctx.fill();
+      ctx.globalAlpha = 1;
+      ctx.fillStyle = '#fff';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(text, x, y);
+    };
+
+    const s = lm.shoulder, e = lm.elbow, h = lm.hip, k = lm.knee, a = lm.ankle;
+    if (s && angles.shoulder != null) drawLabel(toX(s.x) - 40, toY(s.y), angles.shoulder.toFixed(1) + '°', '#3b82f6');
+    if (e && angles.arm != null) drawLabel(toX(e.x) - 40, toY(e.y), angles.arm.toFixed(1) + '°', '#8b5cf6');
+    if (h && angles.hip != null) drawLabel(toX(h.x) + 45, toY(h.y), angles.hip.toFixed(1) + '°', '#ef4444');
+    if (k && angles.knee != null) drawLabel(toX(k.x) + 45, toY(k.y), angles.knee.toFixed(1) + '°', '#22c55e');
+    if (a && angles.ankle != null) drawLabel(toX(a.x) + 45, toY(a.y), angles.ankle.toFixed(1) + '°', '#f59e0b');
+
+    const radius = editMode ? 10 : 6;
+    Object.values(lm).forEach((pt) => {
+      if (!pt) return;
+      ctx.beginPath();
+      ctx.arc(toX(pt.x), toY(pt.y), radius, 0, Math.PI * 2);
+      ctx.fillStyle = 'rgba(255,255,255,0.9)';
+      ctx.fill();
+      ctx.strokeStyle = '#1e40af';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+
+      if (editMode) {
+        ctx.beginPath();
+        ctx.arc(toX(pt.x), toY(pt.y), radius + 4, 0, Math.PI * 2);
+        ctx.strokeStyle = '#1e40af';
+        ctx.lineWidth = 1;
+        ctx.globalAlpha = 0.4;
+        ctx.stroke();
+        ctx.globalAlpha = 1;
+      }
+    });
+
+    if (editMode) {
+      ctx.font = 'bold 13px Inter, sans-serif';
+      ctx.fillStyle = '#22c55e';
+      ctx.globalAlpha = 0.9;
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'top';
+      ctx.fillText('✏️ Edit Mode — Geser titik', 8, 8);
+      ctx.globalAlpha = 1;
+    }
+  }, [editMode]);
+
   const drawCanvas = useCallback(() => {
     const canvas = canvasRef.current;
     const img = imageRef.current;
@@ -525,13 +616,9 @@ export default function PoseAnalyzer({ mediaData, riderData, onAnalysisComplete 
     }
   }, [editMode]);
 
-  // Attach canvas drag events — only once after canvas exists
-  useEffect(() => {
-    if (!results) return;
-    const canvas = canvasRef.current;
-    if (!canvas || listenersAttachedRef.current) return;
-
-    listenersAttachedRef.current = true;
+  // Generic drag listener attachment for any canvas + landmarks ref
+  const attachDragListeners = (canvas, getLandmarks, onDragUpdate, onDragEnd) => {
+    if (!canvas) return () => {};
 
     const getCoords = (e) => {
       const rect = canvas.getBoundingClientRect();
@@ -544,7 +631,7 @@ export default function PoseAnalyzer({ mediaData, riderData, onAnalysisComplete 
     };
 
     const findPoint = (px, py) => {
-      const lm = editedLandmarksRef.current;
+      const lm = getLandmarks();
       if (!lm) return null;
       let best = null;
       let bestDist = Infinity;
@@ -576,11 +663,11 @@ export default function PoseAnalyzer({ mediaData, riderData, onAnalysisComplete 
       const { x, y } = getCoords(e);
       if (dragPointRef.current) {
         e.preventDefault();
-        const lm = editedLandmarksRef.current;
+        const lm = getLandmarks();
         if (lm && lm[dragPointRef.current]) {
           lm[dragPointRef.current].x = Math.max(0, Math.min(1, x));
           lm[dragPointRef.current].y = Math.max(0, Math.min(1, y));
-          drawCanvas();
+          onDragUpdate();
         }
       } else {
         const hit = findPoint(x, y);
@@ -593,6 +680,7 @@ export default function PoseAnalyzer({ mediaData, riderData, onAnalysisComplete 
         dragPointRef.current = null;
         setHasChanges(true);
         canvas.style.cursor = 'default';
+        onDragEnd && onDragEnd();
       }
     };
 
@@ -612,9 +700,71 @@ export default function PoseAnalyzer({ mediaData, riderData, onAnalysisComplete 
       canvas.removeEventListener('touchstart', onDown);
       canvas.removeEventListener('touchmove', onMove);
       canvas.removeEventListener('touchend', onUp);
-      listenersAttachedRef.current = false;
     };
-  }, [results, editMode, drawCanvas]);
+  };
+
+  // Attach drag events to all active canvases
+  useEffect(() => {
+    if (!results) return;
+    const cleanups = [];
+
+    if (isDualMode) {
+      // Dual mode: attach to BDC canvas
+      const bdcCanvas = bdcCanvasRef.current;
+      if (bdcCanvas) {
+        cleanups.push(attachDragListeners(
+          bdcCanvas,
+          () => dualLandmarksRefs.current.bdc,
+          () => {
+            const bdcCanvas = bdcCanvasRef.current;
+            const bdcImg = dualImageRefs.current.bdc;
+            const bdcLm = dualLandmarksRefs.current.bdc;
+            if (bdcCanvas && bdcImg && bdcLm) {
+              const bdcCont = bdcContainerRef.current;
+              const maxW = bdcCont ? bdcCont.clientWidth : 400;
+              const ratio = bdcImg.naturalHeight / bdcImg.naturalWidth;
+              const w = Math.min(maxW, 600);
+              const h = w * ratio;
+              drawStaticCanvas(bdcCanvas, bdcImg, bdcLm, w, h);
+            }
+          }
+        ));
+      }
+      // Dual mode: attach to TDC canvas
+      const tdcCanvas = tdcCanvasRef.current;
+      if (tdcCanvas) {
+        cleanups.push(attachDragListeners(
+          tdcCanvas,
+          () => dualLandmarksRefs.current.tdc,
+          () => {
+            const tdcCanvas = tdcCanvasRef.current;
+            const tdcImg = dualImageRefs.current.tdc;
+            const tdcLm = dualLandmarksRefs.current.tdc;
+            if (tdcCanvas && tdcImg && tdcLm) {
+              const tdcCont = tdcContainerRef.current;
+              const maxW = tdcCont ? tdcCont.clientWidth : 400;
+              const ratio = tdcImg.naturalHeight / tdcImg.naturalWidth;
+              const w = Math.min(maxW, 600);
+              const h = w * ratio;
+              drawStaticCanvas(tdcCanvas, tdcImg, tdcLm, w, h);
+            }
+          }
+        ));
+      }
+    } else {
+      // Single/video mode: attach to main canvas
+      const canvas = canvasRef.current;
+      if (canvas) {
+        cleanups.push(attachDragListeners(
+          canvas,
+          () => editedLandmarksRef.current,
+          () => drawCanvas()
+        ));
+      }
+    }
+
+    return () => cleanups.forEach((fn) => fn());
+  }, [results, editMode, isDualMode, drawCanvas, drawStaticCanvas]);
 
   // Resize canvas when results change
   useEffect(() => {
@@ -640,6 +790,38 @@ export default function PoseAnalyzer({ mediaData, riderData, onAnalysisComplete 
     return () => window.removeEventListener('resize', resize);
   }, [results, drawCanvas]);
 
+  // Resize dual canvases when results change
+  useEffect(() => {
+    if (!results || !isDualMode) return;
+    const resizeDual = () => {
+      const bdcCanvas = bdcCanvasRef.current;
+      const tdcCanvas = tdcCanvasRef.current;
+      const bdcCont = bdcContainerRef.current;
+      const tdcCont = tdcContainerRef.current;
+      const bdcImg = dualImageRefs.current.bdc;
+      const tdcImg = dualImageRefs.current.tdc;
+      const bdcLm = dualLandmarksRefs.current.bdc;
+      const tdcLm = dualLandmarksRefs.current.tdc;
+      if (bdcCanvas && bdcCont && bdcImg && bdcLm) {
+        const maxW = bdcCont.clientWidth;
+        const ratio = bdcImg.naturalHeight / bdcImg.naturalWidth;
+        const w = Math.min(maxW, 600);
+        const h = w * ratio;
+        drawStaticCanvas(bdcCanvas, bdcImg, bdcLm, w, h);
+      }
+      if (tdcCanvas && tdcCont && tdcImg && tdcLm) {
+        const maxW = tdcCont.clientWidth;
+        const ratio = tdcImg.naturalHeight / tdcImg.naturalWidth;
+        const w = Math.min(maxW, 600);
+        const h = w * ratio;
+        drawStaticCanvas(tdcCanvas, tdcImg, tdcLm, w, h);
+      }
+    };
+    resizeDual();
+    window.addEventListener('resize', resizeDual);
+    return () => window.removeEventListener('resize', resizeDual);
+  }, [results, isDualMode, drawStaticCanvas]);
+
   const processPoseData = (rawLandmarks) => {
     const side = detectSide(rawLandmarks);
     const idx = {
@@ -659,19 +841,52 @@ export default function PoseAnalyzer({ mediaData, riderData, onAnalysisComplete 
     return { landmarks: lm, side };
   };
 
+  // Helper: analyze a single photo file and return angles + landmarks
+  const analyzeSinglePhoto = async (file) => {
+    const img = new Image();
+    const objectUrl = URL.createObjectURL(file);
+    await new Promise((resolve, reject) => {
+      img.onload = resolve;
+      img.onerror = () => reject(new Error('Gagal memuat gambar.'));
+      img.src = objectUrl;
+    });
+
+    // Store for canvas drawing (don't revoke yet)
+    imageRef.current = img;
+    imgSizeRef.current = { width: img.naturalWidth, height: img.naturalHeight };
+
+    const mpResults = poseLandmarkerRef.current.detect(img);
+    URL.revokeObjectURL(objectUrl);
+
+    if (!mpResults.landmarks || mpResults.landmarks.length === 0) {
+      throw new Error('Tidak terdeteksi pose. Pastikan gambar menampilkan seluruh tubuh dari samping.');
+    }
+
+    const { landmarks, side } = processPoseData(mpResults.landmarks[0]);
+    originalLandmarksRef.current = JSON.parse(JSON.stringify(landmarks));
+    editedLandmarksRef.current = JSON.parse(JSON.stringify(landmarks));
+
+    const angles = calculateAngles(landmarks);
+    return { angles, landmarks, detectedSide: side };
+  };
+
   const analyzePose = async () => {
-    if (!mediaData?.file) {
+    // Check for media: new multi-position or legacy single
+    const hasTdc = mediaData?.tdc?.file;
+    const hasBdc = mediaData?.bdc?.file;
+    const hasLegacy = mediaData?.file;
+    const isVideo = mediaData?.type === 'video';
+
+    if (!hasTdc && !hasBdc && !hasLegacy) {
       setError('Tidak ada file media yang dipilih.');
       return;
     }
+
     setIsAnalyzing(true);
     setProgress(0);
     setError(null);
     setHasChanges(false);
     setEditMode(false);
-    listenersAttachedRef.current = false;
-
-    const isVideo = mediaData.type === 'video';
     setIsVideoMode(isVideo);
 
     try {
@@ -682,6 +897,7 @@ export default function PoseAnalyzer({ mediaData, riderData, onAnalysisComplete 
 
       if (isVideo) {
         // === VIDEO ANALYSIS ===
+        setIsDualMode(false);
         setVideoStatus('Mengekstrak frame dari video...');
         const objectUrl = URL.createObjectURL(mediaData.file);
         const { frames } = await extractVideoFrames(objectUrl, 10);
@@ -692,11 +908,10 @@ export default function PoseAnalyzer({ mediaData, riderData, onAnalysisComplete 
         setVideoAnalysisProgress({ current: 0, total: frames.length });
         setVideoStatus(`Menganalisis ${frames.length} frame...`);
 
-        // Analyze each frame
         const analysisResults = [];
         for (let i = 0; i < frames.length; i++) {
           setVideoAnalysisProgress({ current: i + 1, total: frames.length });
-          setVideoStatus(`Menganalisis frame ${i + 1}/${frames.length} (${Math.round(frames[i].time * 1000)}ms)...`);
+          setVideoStatus(`Menganalisis frame ${i + 1}/${frames.length}...`);
           const result = await analyzeVideoFrame(frames[i]);
           analysisResults.push(result);
           setProgress(30 + Math.round(((i + 1) / frames.length) * 50));
@@ -705,72 +920,125 @@ export default function PoseAnalyzer({ mediaData, riderData, onAnalysisComplete 
         setVideoFrameAnalysis(analysisResults);
         setVideoStatus('Mencari frame terbaik...');
 
-        // Find best frame
         const bestFrame = findBestFrame(analysisResults);
         if (!bestFrame) {
-          throw new Error('Tidak terdeteksi pose di semua frame. Pastikan pengendara terlihat jelas dari samping dalam video.');
+          throw new Error('Tidak terdeteksi pose di semua frame.');
         }
 
-        // Select best frame
         const bestIndex = analysisResults.findIndex((r) => r.frameIndex === bestFrame.frameIndex);
         setSelectedFrameIndex(bestIndex);
-
         setProgress(85);
-        setVideoStatus(`Frame terbaik: #${bestFrame.frameIndex + 1} (confidence: ${(bestFrame.confidence * 100).toFixed(0)}%)`);
+        setVideoStatus(`Frame terbaik: #${bestFrame.frameIndex + 1}`);
 
-        // Process best frame
         await processSelectedFrame(bestFrame, frames[bestIndex].imageData, frames[bestIndex].width, frames[bestIndex].height);
 
-      } else {
-        // === IMAGE ANALYSIS (existing logic) ===
+      } else if (hasTdc && hasBdc) {
+        // === MULTI-PHOTO ANALYSIS (2 positions) ===
+        setVideoStatus('Menganalisis 2 posisi pedal...');
+        setIsDualMode(true);
+
+        // Analyze BDC (knee angle)
         setProgress(20);
-        setVideoStatus('Menganalisis gambar...');
+        setVideoStatus('Analisis BDC (6 o\'clock) — Knee Angle...');
+        const bdcResult = await analyzeSinglePhoto(mediaData.bdc.file);
+        // Save BDC image + landmarks before they get overwritten
+        const bdcImg = imageRef.current;
+        const bdcLm = editedLandmarksRef.current;
 
-        const img = new Image();
-        const objectUrl = URL.createObjectURL(mediaData.file);
-        await new Promise((resolve, reject) => {
-          img.onload = resolve;
-          img.onerror = () => reject(new Error('Gagal memuat gambar.'));
-          img.src = objectUrl;
-        });
-        imageRef.current = img;
-        imgSizeRef.current = { width: img.naturalWidth, height: img.naturalHeight };
+        // Analyze TDC (hip angle)
         setProgress(50);
+        setVideoStatus('Analisis TDC (12 o\'clock) — Hip Angle...');
+        const tdcResult = await analyzeSinglePhoto(mediaData.tdc.file);
+        // Save TDC image + landmarks
+        const tdcImg = imageRef.current;
+        const tdcLm = editedLandmarksRef.current;
 
-        const mpResults = poseLandmarkerRef.current.detect(img);
-        URL.revokeObjectURL(objectUrl);
-        setProgress(70);
+        // Store for dual display
+        dualImageRefs.current = { bdc: bdcImg, tdc: tdcImg };
+        dualLandmarksRefs.current = { bdc: bdcLm, tdc: tdcLm };
 
-        if (!mpResults.landmarks || mpResults.landmarks.length === 0) {
-          throw new Error('Tidak terdeteksi pose. Pastikan gambar menampilkan seluruh tubuh dari samping.');
-        }
+        // Combine results
+        setProgress(80);
+        setVideoStatus('Menggabungkan hasil...');
 
-        const { landmarks, side } = processPoseData(mpResults.landmarks[0]);
-        originalLandmarksRef.current = JSON.parse(JSON.stringify(landmarks));
-        editedLandmarksRef.current = JSON.parse(JSON.stringify(landmarks));
-        setProgress(100);
+        const combinedAngles = {
+          ...bdcResult.angles,
+          ...tdcResult.angles,
+          knee: bdcResult.angles.knee,
+          hip: tdcResult.angles.hip,
+        };
 
-        const angles = calculateAngles(landmarks);
-        const comparisons = {};
+        const combinedComparisons = {};
         Object.entries(angleRanges).forEach(([key, range]) => {
-          if (angles[key] != null) {
-            comparisons[key] = compareAngleWithTarget(angles[key], range.optimal);
+          if (combinedAngles[key] != null) {
+            combinedComparisons[key] = compareAngleWithTarget(combinedAngles[key], range.optimal);
           }
         });
 
-        const analysisResults = {
-          angles,
-          landmarks,
-          detectedSide: side,
-          comparisons,
-          recommendations: generateAngleRecommendations(angles, riderData),
+        const combinedResults = {
+          angles: combinedAngles,
+          landmarks: bdcResult.landmarks,
+          detectedSide: bdcResult.detectedSide,
+          comparisons: combinedComparisons,
+          recommendations: generateAngleRecommendations(combinedAngles, riderData),
           timestamp: new Date().toISOString(),
-          originalImageUrl: URL.createObjectURL(mediaData.file),
-          analyzedImageUrl: canvasRef.current ? canvasRef.current.toDataURL('image/jpeg', 0.9) : null,
+          pedalPositions: {
+            bdc: { angles: bdcResult.angles, landmarks: bdcResult.landmarks },
+            tdc: { angles: tdcResult.angles, landmarks: tdcResult.landmarks },
+          },
+          originalImageUrl: URL.createObjectURL(mediaData.bdc.file),
+          analyzedImageUrl: null,
+          positionNotes: 'Analisis 2 posisi: Knee@6 o\'clock (BDC) + Hip@12 o\'clock (TDC)',
+          isDualMode: true,
+        };
+
+        setProgress(100);
+        setResults(combinedResults);
+        onAnalysisComplete(combinedResults);
+
+        // Draw both canvases after render
+        setTimeout(() => {
+          const bdcCanvas = bdcCanvasRef.current;
+          const tdcCanvas = tdcCanvasRef.current;
+          if (bdcCanvas && bdcImg && bdcLm) {
+            const bdcCont = bdcContainerRef.current;
+            const maxW = bdcCont ? bdcCont.clientWidth : 400;
+            const ratio = bdcImg.naturalHeight / bdcImg.naturalWidth;
+            const w = Math.min(maxW, 600);
+            const h = w * ratio;
+            drawStaticCanvas(bdcCanvas, bdcImg, bdcLm, w, h);
+          }
+          if (tdcCanvas && tdcImg && tdcLm) {
+            const tdcCont = tdcContainerRef.current;
+            const maxW = tdcCont ? tdcCont.clientWidth : 400;
+            const ratio = tdcImg.naturalHeight / tdcImg.naturalWidth;
+            const w = Math.min(maxW, 600);
+            const h = w * ratio;
+            drawStaticCanvas(tdcCanvas, tdcImg, tdcLm, w, h);
+          }
+        }, 50);
+
+      } else {
+        // === SINGLE PHOTO ANALYSIS ===
+        setIsDualMode(false);
+        const singleFile = hasLegacy ? mediaData.file : (hasTdc ? mediaData.tdc.file : mediaData.bdc.file);
+        const position = hasTdc ? 'tdc' : 'bdc';
+
+        setProgress(20);
+        setVideoStatus(`Analisis ${position === 'tdc' ? 'TDC (12 o\'clock)' : 'BDC (6 o\'clock)'}...`);
+
+        const result = await analyzeSinglePhoto(singleFile);
+
+        setProgress(100);
+        const analysisResults = {
+          ...result,
+          recommendations: generateAngleRecommendations(result.angles, riderData),
+          positionNotes: `Analisis 1 posisi: ${position === 'tdc' ? 'Hip angle@12 o\'clock' : 'Knee angle@6 o\'clock'}. Untuk hasil optimal, tambahkan foto posisi berlawanan.`,
         };
 
         setResults(analysisResults);
         onAnalysisComplete(analysisResults);
+        setTimeout(() => drawCanvas(), 0);
       }
     } catch (err) {
       console.error('Analysis error:', err);
@@ -858,50 +1126,118 @@ export default function PoseAnalyzer({ mediaData, riderData, onAnalysisComplete 
   };
 
   const applyChanges = () => {
-    if (!editedLandmarksRef.current) return;
-    const lm = editedLandmarksRef.current;
-    const angles = calculateAngles(lm);
-    const comparisons = {};
-    Object.entries(angleRanges).forEach(([key, range]) => {
-      if (angles[key] != null) {
-        comparisons[key] = compareAngleWithTarget(angles[key], range.optimal);
-      }
-    });
-    const updated = {
-      ...results,
-      angles,
-      landmarks: { ...lm },
-      comparisons,
-      recommendations: generateAngleRecommendations(angles, riderData),
-      analyzedImageUrl: canvasRef.current ? canvasRef.current.toDataURL('image/jpeg', 0.9) : results.analyzedImageUrl,
-    };
-    setResults(updated);
-    setHasChanges(false);
-    originalLandmarksRef.current = JSON.parse(JSON.stringify(lm));
-    onAnalysisComplete(updated);
+    if (isDualMode) {
+      // Dual mode: recalculate angles from both edited landmarks
+      const bdcLm = dualLandmarksRefs.current.bdc;
+      const tdcLm = dualLandmarksRefs.current.tdc;
+      const bdcAngles = bdcLm ? calculateAngles(bdcLm) : {};
+      const tdcAngles = tdcLm ? calculateAngles(tdcLm) : {};
+      const combinedAngles = {
+        ...bdcAngles,
+        ...tdcAngles,
+        knee: bdcAngles.knee,
+        hip: tdcAngles.hip,
+      };
+      const comparisons = {};
+      Object.entries(angleRanges).forEach(([key, range]) => {
+        if (combinedAngles[key] != null) {
+          comparisons[key] = compareAngleWithTarget(combinedAngles[key], range.optimal);
+        }
+      });
+      const updated = {
+        ...results,
+        angles: combinedAngles,
+        comparisons,
+        recommendations: generateAngleRecommendations(combinedAngles, riderData),
+        pedalPositions: {
+          bdc: { angles: bdcAngles, landmarks: { ...bdcLm } },
+          tdc: { angles: tdcAngles, landmarks: { ...tdcLm } },
+        },
+      };
+      setResults(updated);
+      setHasChanges(false);
+      originalLandmarksRef.current = JSON.parse(JSON.stringify(editedLandmarksRef.current));
+      onAnalysisComplete(updated);
+    } else {
+      if (!editedLandmarksRef.current) return;
+      const lm = editedLandmarksRef.current;
+      const angles = calculateAngles(lm);
+      const comparisons = {};
+      Object.entries(angleRanges).forEach(([key, range]) => {
+        if (angles[key] != null) {
+          comparisons[key] = compareAngleWithTarget(angles[key], range.optimal);
+        }
+      });
+      const updated = {
+        ...results,
+        angles,
+        landmarks: { ...lm },
+        comparisons,
+        recommendations: generateAngleRecommendations(angles, riderData),
+        analyzedImageUrl: canvasRef.current ? canvasRef.current.toDataURL('image/jpeg', 0.9) : results.analyzedImageUrl,
+      };
+      setResults(updated);
+      setHasChanges(false);
+      originalLandmarksRef.current = JSON.parse(JSON.stringify(lm));
+      onAnalysisComplete(updated);
+    }
   };
 
   const resetChanges = () => {
-    if (!originalLandmarksRef.current) return;
-    editedLandmarksRef.current = JSON.parse(JSON.stringify(originalLandmarksRef.current));
-    setHasChanges(false);
-    drawCanvas();
-    const angles = calculateAngles(editedLandmarksRef.current);
-    const comparisons = {};
-    Object.entries(angleRanges).forEach(([key, range]) => {
-      if (angles[key] != null) {
-        comparisons[key] = compareAngleWithTarget(angles[key], range.optimal);
+    if (isDualMode) {
+      // Reset both dual landmarks to original
+      if (results?.pedalPositions?.bdc?.landmarks) {
+        dualLandmarksRefs.current.bdc = JSON.parse(JSON.stringify(results.pedalPositions.bdc.landmarks));
       }
-    });
-    const updated = {
-      ...results,
-      angles,
-      landmarks: { ...editedLandmarksRef.current },
-      comparisons,
-      recommendations: generateAngleRecommendations(angles, riderData),
-    };
-    setResults(updated);
-    onAnalysisComplete(updated);
+      if (results?.pedalPositions?.tdc?.landmarks) {
+        dualLandmarksRefs.current.tdc = JSON.parse(JSON.stringify(results.pedalPositions.tdc.landmarks));
+      }
+      // Redraw both canvases
+      const bdcCanvas = bdcCanvasRef.current;
+      const tdcCanvas = tdcCanvasRef.current;
+      const bdcImg = dualImageRefs.current.bdc;
+      const tdcImg = dualImageRefs.current.tdc;
+      const bdcLm = dualLandmarksRefs.current.bdc;
+      const tdcLm = dualLandmarksRefs.current.tdc;
+      if (bdcCanvas && bdcImg && bdcLm) {
+        const bdcCont = bdcContainerRef.current;
+        const maxW = bdcCont ? bdcCont.clientWidth : 400;
+        const ratio = bdcImg.naturalHeight / bdcImg.naturalWidth;
+        const w = Math.min(maxW, 600);
+        const h = w * ratio;
+        drawStaticCanvas(bdcCanvas, bdcImg, bdcLm, w, h);
+      }
+      if (tdcCanvas && tdcImg && tdcLm) {
+        const tdcCont = tdcContainerRef.current;
+        const maxW = tdcCont ? tdcCont.clientWidth : 400;
+        const ratio = tdcImg.naturalHeight / tdcImg.naturalWidth;
+        const w = Math.min(maxW, 600);
+        const h = w * ratio;
+        drawStaticCanvas(tdcCanvas, tdcImg, tdcLm, w, h);
+      }
+      setHasChanges(false);
+    } else {
+      if (!originalLandmarksRef.current) return;
+      editedLandmarksRef.current = JSON.parse(JSON.stringify(originalLandmarksRef.current));
+      setHasChanges(false);
+      drawCanvas();
+      const angles = calculateAngles(editedLandmarksRef.current);
+      const comparisons = {};
+      Object.entries(angleRanges).forEach(([key, range]) => {
+        if (angles[key] != null) {
+          comparisons[key] = compareAngleWithTarget(angles[key], range.optimal);
+        }
+      });
+      const updated = {
+        ...results,
+        angles,
+        landmarks: { ...editedLandmarksRef.current },
+        comparisons,
+        recommendations: generateAngleRecommendations(angles, riderData),
+      };
+      setResults(updated);
+      onAnalysisComplete(updated);
+    }
   };
 
   const toggleEditMode = () => {
@@ -909,9 +1245,46 @@ export default function PoseAnalyzer({ mediaData, riderData, onAnalysisComplete 
     setEditMode(next);
     if (!next) {
       setHasChanges(false);
-      editedLandmarksRef.current = JSON.parse(JSON.stringify(originalLandmarksRef.current));
+      if (isDualMode) {
+        // Reset dual landmarks to original
+        if (results?.pedalPositions?.bdc?.landmarks) {
+          dualLandmarksRefs.current.bdc = JSON.parse(JSON.stringify(results.pedalPositions.bdc.landmarks));
+        }
+        if (results?.pedalPositions?.tdc?.landmarks) {
+          dualLandmarksRefs.current.tdc = JSON.parse(JSON.stringify(results.pedalPositions.tdc.landmarks));
+        }
+      } else {
+        editedLandmarksRef.current = JSON.parse(JSON.stringify(originalLandmarksRef.current));
+      }
     }
-    setTimeout(() => drawCanvas(), 0);
+    if (isDualMode) {
+      setTimeout(() => {
+        const bdcCanvas = bdcCanvasRef.current;
+        const tdcCanvas = tdcCanvasRef.current;
+        const bdcImg = dualImageRefs.current.bdc;
+        const tdcImg = dualImageRefs.current.tdc;
+        const bdcLm = dualLandmarksRefs.current.bdc;
+        const tdcLm = dualLandmarksRefs.current.tdc;
+        if (bdcCanvas && bdcImg && bdcLm) {
+          const bdcCont = bdcContainerRef.current;
+          const maxW = bdcCont ? bdcCont.clientWidth : 400;
+          const ratio = bdcImg.naturalHeight / bdcImg.naturalWidth;
+          const w = Math.min(maxW, 600);
+          const h = w * ratio;
+          drawStaticCanvas(bdcCanvas, bdcImg, bdcLm, w, h);
+        }
+        if (tdcCanvas && tdcImg && tdcLm) {
+          const tdcCont = tdcContainerRef.current;
+          const maxW = tdcCont ? tdcCont.clientWidth : 400;
+          const ratio = tdcImg.naturalHeight / tdcImg.naturalWidth;
+          const w = Math.min(maxW, 600);
+          const h = w * ratio;
+          drawStaticCanvas(tdcCanvas, tdcImg, tdcLm, w, h);
+        }
+      }, 0);
+    } else {
+      setTimeout(() => drawCanvas(), 0);
+    }
   };
 
   const generateAngleRecommendations = (angles, riderData) => {
@@ -1211,9 +1584,34 @@ export default function PoseAnalyzer({ mediaData, riderData, onAnalysisComplete 
           )}
 
           {/* Canvas with image + skeleton */}
-          <div ref={containerRef} className="bg-gray-900 rounded-xl overflow-hidden">
-            <canvas ref={canvasRef} className="block mx-auto" />
-          </div>
+          {isDualMode ? (
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div>
+                <div className="text-center mb-2">
+                  <span className="px-3 py-1 bg-orange-100 text-orange-700 rounded-full text-sm font-semibold">
+                    ⬇️ BDC (6 o'clock) — Knee Angle
+                  </span>
+                </div>
+                <div ref={bdcContainerRef} className="bg-gray-900 rounded-xl overflow-hidden">
+                  <canvas ref={bdcCanvasRef} className="block mx-auto" />
+                </div>
+              </div>
+              <div>
+                <div className="text-center mb-2">
+                  <span className="px-3 py-1 bg-blue-100 text-blue-700 rounded-full text-sm font-semibold">
+                    ⬆️ TDC (12 o'clock) — Hip Angle
+                  </span>
+                </div>
+                <div ref={tdcContainerRef} className="bg-gray-900 rounded-xl overflow-hidden">
+                  <canvas ref={tdcCanvasRef} className="block mx-auto" />
+                </div>
+              </div>
+            </div>
+          ) : (
+            <div ref={containerRef} className="bg-gray-900 rounded-xl overflow-hidden">
+              <canvas ref={canvasRef} className="block mx-auto" />
+            </div>
+          )}
 
           {/* Canvas Instructions */}
           <div className="text-center text-xs text-gray-500">

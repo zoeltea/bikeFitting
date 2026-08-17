@@ -28,8 +28,11 @@ export function AppProvider({ children }) {
     notes: '',
   });
 
-  // --- Media data ---
+  // --- Media data (supports multi-position: tdc=12 o'clock, bdc=6 o'clock) ---
   const [mediaData, setMediaData] = useState({
+    tdc: { file: null, preview: null, type: null, name: null, pedalPosition: 'tdc' },
+    bdc: { file: null, preview: null, type: null, name: null, pedalPosition: 'bdc' },
+    // Legacy single-file support
     file: null,
     preview: null,
     type: null,
@@ -89,7 +92,11 @@ export function AppProvider({ children }) {
       currentCrankLength: '', currentTilt: '',
       painAreas: [], severity: '', duration: '', notes: '',
     });
-    setMediaData({ file: null, preview: null, type: null, name: null });
+    setMediaData({
+      tdc: { file: null, preview: null, type: null, name: null, pedalPosition: 'tdc' },
+      bdc: { file: null, preview: null, type: null, name: null, pedalPosition: 'bdc' },
+      file: null, preview: null, type: null, name: null,
+    });
     setAnalysisResults(null);
     setRecommendations(null);
     setSummary(null);

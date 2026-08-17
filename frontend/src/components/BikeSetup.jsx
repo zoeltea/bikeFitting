@@ -79,6 +79,84 @@ export default function BikeSetup({ data, onChange }) {
             </button>
           ))}
         </div>
+
+        {data.category && data.purpose && (() => {
+          const cat = BIKE_CATEGORIES[data.category];
+          const pur = PURPOSE_TYPES[data.purpose];
+          const adj = pur.angleAdjust || {};
+          const ppAdj = pur.pedalPositionAdjust || {};
+          const pp = cat.pedalPositions || {};
+          return (
+            <div className="mt-4 space-y-3">
+              {/* Pedal Position Ranges (Research-based) */}
+              <div className="p-4 bg-amber-50 rounded-lg border border-amber-200">
+                <h4 className="font-semibold text-amber-800 mb-2">🎯 Target Posisi Pedal ({pur.name})</h4>
+                <div className="grid grid-cols-2 gap-3 text-sm">
+                  {[
+                    { key: 'knee', label: 'Knee @6 o\'clock (BDC)', icon: '⬇️', desc: 'Saddle height' },
+                    { key: 'hip', label: 'Hip @12 o\'clock (TDC)', icon: '⬆️', desc: 'Reach / saddle pos' },
+                  ].map(({ key, label, icon, desc }) => {
+                    const base = pp[key];
+                    if (!base) return null;
+                    const adjustment = ppAdj[key] || 0;
+                    const finalMin = base.min + adjustment;
+                    const finalMax = base.max + adjustment;
+                    const changed = adjustment !== 0;
+                    return (
+                      <div key={key} className={`p-3 rounded-lg ${changed ? 'bg-white border border-amber-300' : 'bg-white/50'}`}>
+                        <div className="flex items-center gap-2 text-amber-700 font-medium">
+                          <span>{icon}</span> {label}
+                        </div>
+                        <div className="text-xs text-gray-500 mt-0.5">{desc}</div>
+                        <div className="font-bold text-lg mt-1">
+                          {changed && (
+                            <span className="text-gray-400 line-through text-sm font-normal">{base.min}-{base.max}°</span>
+                          )}{' '}
+                          {finalMin}-{finalMax}°
+                          {changed && (
+                            <span className={`ml-1 text-xs font-normal ${adjustment > 0 ? 'text-amber-600' : 'text-blue-600'}`}>
+                              ({adjustment > 0 ? '+' : ''}{adjustment}°)
+                            </span>
+                          )}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* General Angle Ranges */}
+              <div className="p-4 bg-blue-50 rounded-lg border border-blue-200">
+                <h4 className="font-semibold text-blue-800 mb-2">📐 Target Sudut Umum ({pur.name})</h4>
+                <div className="grid grid-cols-2 md:grid-cols-4 gap-3 text-sm">
+                  {['shoulder', 'hip', 'knee', 'ankle'].map((key) => {
+                    const base = cat.angles[key];
+                    const adjustment = adj[key] || 0;
+                    const finalMin = base.min + adjustment;
+                    const finalMax = base.max + adjustment;
+                    const changed = adjustment !== 0;
+                    return (
+                      <div key={key} className={`p-2 rounded-lg ${changed ? 'bg-white border border-blue-300' : 'bg-gray-50'}`}>
+                        <div className="text-gray-600 capitalize">{key}:</div>
+                        <div className="font-semibold">
+                          {changed && (
+                            <span className="text-gray-400 line-through text-xs">{base.min}-{base.max}°</span>
+                          )}{' '}
+                          {finalMin}-{finalMax}°
+                          {changed && (
+                            <span className={`ml-1 text-xs ${adjustment > 0 ? 'text-blue-600' : 'text-orange-600'}`}>
+                              ({adjustment > 0 ? '+' : ''}{adjustment}°)
+                            </span>
+                          )}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            </div>
+          );
+        })()}
       </div>
 
       {/* Current Setup (Optional) */}
