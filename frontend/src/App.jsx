@@ -7,8 +7,6 @@ import MediaUpload from './components/MediaUpload';
 import SmartTrainerPanel from './components/SmartTrainerPanel';
 import PoseAnalyzer from './components/PoseAnalyzer';
 import ResultDashboard from './components/ResultDashboard';
-import LoginPage from './pages/LoginPage';
-import RegisterPage from './pages/RegisterPage';
 
 const STEPS = [
   { id: 1, name: 'Profil Rider', icon: '👤' },
@@ -21,8 +19,6 @@ const STEPS = [
 
 function AppContent() {
   const {
-    isLoggedIn,
-    user,
     riderData,
     mediaData,
     analysisResults,
@@ -35,9 +31,6 @@ function AppContent() {
     goToStep,
     nextStep,
     prevStep,
-    login,
-    register,
-    logout,
     calculateRecommendations,
   } = useApp();
 
@@ -46,50 +39,16 @@ function AppContent() {
     goToStep(6);
   }, [calculateRecommendations, goToStep]);
 
-  if (!isLoggedIn) {
-    return (
-      <div className="min-h-screen bg-gray-100 flex items-center justify-center">
-        <div className="bg-white p-8 rounded-lg shadow-lg max-w-md w-full">
-          <h2 className="text-2xl font-bold text-gray-800 mb-6">Bike Fitting Pro</h2>
-          <div className="space-y-4">
-            <h3 className="font-semibold text-gray-700">Login</h3>
-            <LoginPage onLogin={() => {}} />
-            <hr className="my-4" />
-            <h3 className="font-semibold text-gray-700">Daftar Akun Baru</h3>
-            <RegisterPage onRegister={() => {}} />
-          </div>
-        </div>
-      </div>
-    );
-  }
-
-  const userInfo = user ? (
-    <div className="flex items-center gap-4">
-      <span className="text-lg font-medium text-gray-800">
-        {user.name || user.email}
-      </span>
-      <button
-        onClick={logout}
-        className="px-3 py-1 text-xs text-gray-500 hover:text-red-600"
-      >
-        Logout
-      </button>
-    </div>
-  ) : null;
-
   return (
     <div className="min-h-screen bg-gradient-to-br from-gray-50 to-blue-50">
       <header className="bg-white shadow-sm sticky top-0 z-50">
         <div className="max-w-6xl mx-auto px-4 py-4">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-3">
-              <span className="text-4xl">🚴</span>
-              <div>
-                <h1 className="text-2xl font-bold text-gray-800">Bike Fitting Pro</h1>
-                <p className="text-sm text-gray-500">Analisis Bike Fit Profesional</p>
-              </div>
+          <div className="flex items-center gap-3">
+            <span className="text-4xl">🚴</span>
+            <div>
+              <h1 className="text-2xl font-bold text-gray-800">Bike Fitting Pro</h1>
+              <p className="text-sm text-gray-500">Analisis Bike Fit Profesional</p>
             </div>
-            {userInfo}
           </div>
         </div>
       </header>
