@@ -1,5 +1,5 @@
 import { useState, useRef, useEffect, useCallback } from 'react';
-import { compareAngleWithTarget } from '../utils/angleCalculations';
+import { compareAngleWithTarget, KNEE_ANGLE_MODES, getKneeAngleTarget, evaluateKneeAngle } from '../utils/angleCalculations';
 import { BIKE_CATEGORIES, PURPOSE_TYPES, PEDAL_POSITIONS } from '../utils/constants';
 
 const DEFAULT_RANGES = {
@@ -80,6 +80,7 @@ export default function PoseAnalyzer({ mediaData, riderData, onAnalysisComplete 
   const [editMode, setEditMode] = useState(false);
   const [hasChanges, setHasChanges] = useState(false);
   const [angleRanges, setAngleRanges] = useState(DEFAULT_RANGES);
+  const [kneeMode, setKneeMode] = useState('static'); // 'static' | 'dynamic'
 
   // Video-specific state
   const [videoFrames, setVideoFrames] = useState([]);
@@ -1626,13 +1627,42 @@ export default function PoseAnalyzer({ mediaData, riderData, onAnalysisComplete 
             )}
           </div>
 
+          {/* Knee measurement mode selector (research-based) */}
+          <div className="flex flex-wrap items-center gap-3 justify-center">
+            <span className="text-sm text-gray-600 font-medium">Mode sudut lutut:</span>
+            {Object.entries(KNEE_ANGLE_MODES).map(([mode, cfg]) => (
+              <button
+                key={mode}
+                type="button"
+                onClick={() => setKneeMode(mode)}
+                className={`px-4 py-2 rounded-full text-sm font-medium transition ${
+                  kneeMode === mode
+                    ? 'bg-blue-600 text-white shadow'
+                    : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
+                }`}
+                title={cfg.description}
+              >
+                {mode === 'static' ? '📐' : '🎥'} {cfg.label} (
+                {180 - cfg.flexionMax}°–{180 - cfg.flexionMin}°)
+              </button>
+            ))}
+          </div>
+          <p className="text-center text-xs text-gray-500">
+            {KNEE_ANGLE_MODES[kneeMode].description}
+            {kneeMode === 'dynamic' && ' — sweet spot ≈ 38° tekukan (142° internal)'}
+          </p>
+
           {/* Angle results grid */}
           <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
             {ANGLE_CONFIG.map(({ key, label, icon, desc }) => {
               const angle = results.angles[key];
               if (angle == null) return null;
-              const range = angleRanges[key];
+              // Knee angle uses the research-based mode target; other angles use category ranges
+              const range = key === 'knee'
+                ? { optimal: getKneeAngleTarget(kneeMode) }
+                : angleRanges[key];
               const isOptimal = angle >= range.optimal.min && angle <= range.optimal.max;
+              const kneeEval = key === 'knee' ? evaluateKneeAngle(angle, kneeMode) : null;
               return (
                 <div key={key} className={`p-3 rounded-xl ${isOptimal ? 'bg-green-50 border border-green-200' : 'bg-yellow-50 border border-yellow-200'}`}>
                   <div className="flex items-center justify-between mb-1">
@@ -1641,7 +1671,12 @@ export default function PoseAnalyzer({ mediaData, riderData, onAnalysisComplete 
                   </div>
                   <div className="text-xl font-bold text-gray-800">{angle.toFixed(1)}°</div>
                   <div className="text-xs text-gray-500">{desc}</div>
-                  <div className="text-xs text-gray-600">Target: {range.optimal.min}-{range.optimal.max}°</div>
+                  <div className="text-xs text-gray-600">
+                    Target ({KNEE_ANGLE_MODES[kneeMode].label}): {range.optimal.min}-{range.optimal.max}°
+                  </div>
+                  {kneeEval && !isOptimal && (
+                    <div className="mt-1 text-xs font-medium text-red-600">{kneeEval.adjust}</div>
+                  )}
                 </div>
               );
             })}

@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { calculateSaddleHeight } from '../utils/calculations';
 
 export default function RiderProfile({ data, onChange }) {
   const [showFrameGeometry, setShowFrameGeometry] = useState(false);
@@ -319,6 +320,25 @@ export default function RiderProfile({ data, onChange }) {
                   : '-'}
               </span>
             </div>
+          </div>
+
+          {/* Live LeMond saddle height preview */}
+          <div className="mt-4 p-4 bg-white rounded-lg border border-green-200">
+            <h4 className="font-semibold text-gray-800 mb-2">🚲 Estimasi Tinggi Sadel (Metode LeMond)</h4>
+            <p className="text-sm text-gray-700">
+              Tinggi sadel awal ≈{' '}
+              <strong className="text-lg text-green-700">
+                {calculateSaddleHeight(parseFloat(formData.inseam), 'road', 'performance').value} cm
+              </strong>{' '}
+              <span className="text-gray-500 text-xs">
+                (dari center bottom bracket ke permukaan atas sadel)
+              </span>
+            </p>
+            <p className="text-xs text-gray-500 mt-2">
+              Rumus: Inseam × 0.883 = {formData.inseam} × 0.883. Ini titik awal — validasi dengan
+              sudut lutut <strong>25°–35°</strong> (statis, pedal terbawah) atau{' '}
+              <strong>33°–43°</strong> (dinamis via analisis video). Sesuaikan bertahap ±2 mm.
+            </p>
           </div>
         </div>
       )}

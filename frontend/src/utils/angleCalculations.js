@@ -128,6 +128,76 @@ export function processPoseLandmarks(landmarks) {
 }
 
 /**
+ * Dynamic (in-motion) knee angle targets based on kinematics research.
+ * Static evaluation (pedal at bottom, not pedalling): knee flexion 25-35°
+ *   → internal angle 145°-155°.
+ * Dynamic evaluation (while pedalling, pedal at bottom dead centre):
+ *   knee flexion 33°-43° (sweet spot ~38°) → internal angle 137°-147°.
+ * Source: PubMed 2020 (Comparison of static and dynamic methods...),
+ * Holmes method; see docs/Riset-Saddle-Fitting.md
+ */
+export const KNEE_ANGLE_MODES = {
+  static: {
+    flexionMin: 25,
+    flexionMax: 35,
+    sweetSpot: 30,
+    label: 'Statis',
+    description: 'Pedal di posisi terbawah, tidak mengayuh (metode Holmes)',
+  },
+  dynamic: {
+    flexionMin: 33,
+    flexionMax: 43,
+    sweetSpot: 38,
+    label: 'Dinamis',
+    description: 'Saat mengayuh di posisi terbawah (analisis video/live pose)',
+  },
+};
+
+/**
+ * Get the target internal knee-angle range for a measurement mode
+ * @param {string} mode - 'static' | 'dynamic'
+ * @returns {{min: number, max: number, sweetSpot: number}} Internal angle range in degrees
+ */
+export function getKneeAngleTarget(mode = 'static') {
+  const m = KNEE_ANGLE_MODES[mode] || KNEE_ANGLE_MODES.static;
+  return {
+    min: 180 - m.flexionMax,
+    max: 180 - m.flexionMin,
+    sweetSpot: 180 - m.sweetSpot,
+  };
+}
+
+/**
+ * Evaluate a knee angle against dynamic-mode research targets and give
+ * an actionable saddle-height suggestion.
+ * @param {number} kneeAngle - Measured internal knee angle (degrees)
+ * @param {string} mode - 'static' | 'dynamic'
+ * @returns {Object} { status, message, adjust }
+ */
+export function evaluateKneeAngle(kneeAngle, mode = 'dynamic') {
+  const target = getKneeAngleTarget(mode);
+  if (kneeAngle > target.max) {
+    return {
+      status: 'too_extended',
+      message: `Lutut terlalu lurus (${kneeAngle}°) — sadel kemungkinan TERLALU TINGGI.`,
+      adjust: 'Turunkan sadel ±2-3 mm lalu test ulang.',
+    };
+  }
+  if (kneeAngle < target.min) {
+    return {
+      status: 'too_flexed',
+      message: `Lutut terlalu menekuk (${kneeAngle}°) — sadel kemungkinan TERLALU RENDAH.`,
+      adjust: 'Naikkan sadel ±2-3 mm lalu test ulang.',
+    };
+  }
+  return {
+    status: 'optimal',
+    message: `Sudut lutut ${kneeAngle}° berada dalam rentang target ${target.min}°–${target.max}°. 👍`,
+    adjust: null,
+  };
+}
+
+/**
  * Compare angle with target range
  * @param {number} angle - Measured angle
  * @param {Object} target - Target range {min, max}

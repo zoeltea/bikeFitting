@@ -1,4 +1,6 @@
 // Pain-based Recommendations
+// Enriched with research findings — see docs/Riset-Saddle-Fitting.md
+// (Holmes method, PubMed 2020 dynamic knee kinematics, KOPS, sit-bone width)
 
 export const PAIN_RECOMMENDATIONS = {
   knee_front: {
@@ -8,6 +10,7 @@ export const PAIN_RECOMMENDATIONS = {
       'Excessive toe-in or foot rotation',
       'Crank arms too long',
     ],
+    researchNote: 'Nyeri depan lutut = penanda klasik sadel TERLALU RENDAH (tekukan lutut berlebihan). Validasi: sudut lutut statis harus 25°–35° di pedal terbawah; dinamis 33°–43°.',
     adjustments: [
       { component: 'Saddle', action: 'Increase height', value: '+2-3mm', priority: 'high' },
       { component: 'Saddle', action: 'Move forward', value: '-2mm', priority: 'medium' },
@@ -30,6 +33,7 @@ export const PAIN_RECOMMENDATIONS = {
       'Crank arms too short',
       'Heel dropping too much',
     ],
+    researchNote: 'Nyeri belakang lutut + pinggul bergoyang saat mengayuh = penanda klasik sadel TERLALU TINGGI. Validasi: sudut lutut statis 25°–35° di pedal terbawah; dinamis 33°–43° (sweet spot ≈38°).',
     adjustments: [
       { component: 'Saddle', action: 'Decrease height', value: '-2-3mm', priority: 'high' },
       { component: 'Saddle', action: 'Move forward', value: '+2mm', priority: 'medium' },
@@ -183,6 +187,8 @@ export const PAIN_RECOMMENDATIONS = {
       'Sit bones not supported',
       'Pressure points',
     ],
+    researchNote:
+      'Lebar sadel ideal = sit bone width + 20–30 mm (sit bone 100–110mm → sadel 130–140mm; 110–120 → 140–150; 120–130 → 150–160). Tilt default datar (0°), toleransi maksimal ±3°. Beban harus di tulang duduk, bukan jaringan lunak selangkangan.',
     adjustments: [
       { component: 'Saddle', action: 'Check width', value: 'Measure sit bones', priority: 'high' },
       { component: 'Saddle', action: 'Adjust tilt', value: '0-2° adjustment', priority: 'high' },
@@ -276,6 +282,19 @@ export function getPainRecommendations(painArea, severity = 'light') {
     ...recommendations,
     severityAdvice: recommendations.severity[severity] || recommendations.severity.light,
   };
+}
+
+// Saddle width lookup from sit-bone measurement (research: +20-30mm tolerance)
+export function getSaddleWidthRecommendation(sitBoneWidthMm) {
+  if (!sitBoneWidthMm || sitBoneWidthMm < 80 || sitBoneWidthMm > 160) return null;
+  const table = [
+    { max: 110, width: '130–140 mm' },
+    { max: 120, width: '140–150 mm' },
+    { max: 130, width: '150–160 mm' },
+    { max: 160, width: '160–170 mm' },
+  ];
+  const row = table.find((r) => sitBoneWidthMm <= r.max);
+  return { sitBoneWidthMm, recommendedWidth: row.width, formula: 'Sit bone + 20–30 mm' };
 }
 
 /**
